@@ -10,6 +10,17 @@ export function fetchGraph() {
   return req('/graph')
 }
 
+// `personal` es false en la versión pública, que no tiene notas ni estudio.
+export const session = { personal: true }
+
+export async function loadConfig() {
+  Object.assign(session, await req('/config'))
+}
+
+export function fetchRecognizer() {
+  return req('/recognizer')
+}
+
 export function fetchStrokes() {
   return req('/strokes')
 }

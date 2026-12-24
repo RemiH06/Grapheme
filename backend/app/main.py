@@ -9,6 +9,8 @@ sale por una sola direccion.
 
 Variables de entorno:
     GRAPHEME_DB       ruta de notes.db (default: backend/app/data/notes.db)
+    GRAPHEME_PUBLIC=1 version para internet: sin notas ni estudio, y sin abrir
+                      la base. No se puede combinar con GRAPHEME_ADMIN.
     GRAPHEME_ADMIN=1  activa /api/admin/* (curacion) y /docs. Solo en desarrollo.
 
 Ejecutar:
@@ -36,7 +38,11 @@ STROKES_PATH = Path(__file__).resolve().parent / "data" / "strokes.json"
 _ROOT = Path(__file__).resolve().parent.parent.parent
 _DATA_DIR = _ROOT / "data"
 DIST_PATH = _ROOT / "frontend" / "dist"
+RECOGNIZER_PATH = Path(__file__).resolve().parent / "data" / "recognizer.json"
 ADMIN = os.environ.get("GRAPHEME_ADMIN") == "1"
+PUBLIC = os.environ.get("GRAPHEME_PUBLIC") == "1"
+if ADMIN and PUBLIC:
+    raise RuntimeError("GRAPHEME_ADMIN y GRAPHEME_PUBLIC no van juntos: la curacion quedaria en internet")
 MANUAL_COMPONENTS_PATH = _DATA_DIR / "radical_components_manual.json"
 STROKE_DERIVATION_PATH = _DATA_DIR / "stroke_derivation_manual.json"
 
@@ -62,7 +68,14 @@ app = FastAPI(
     openapi_url="/openapi.json" if ADMIN else None,
 )
 api = APIRouter(prefix="/api")
+personal = APIRouter(prefix="/api")  # notas y estudio: nunca en la version publica
 admin = APIRouter(prefix="/api/admin")
+
+CSP = (
+    "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.bunny.net; "
+    "font-src https://fonts.bunny.net; img-src 'self' data:; object-src 'none'; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
 
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
 
@@ -81,6 +94,11 @@ async def protect(request, call_next):
     response.headers["Cache-Control"] = "no-cache"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if not ADMIN:  # /docs carga su interfaz de otro sitio
+        response.headers["Content-Security-Policy"] = CSP
+    if PUBLIC:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
     return response
 
 
@@ -89,7 +107,8 @@ _graph_cache = None
 
 @app.on_event("startup")
 def startup():
-    db.init_db()
+    if not PUBLIC:
+        db.init_db()
     global _graph_cache
     if not DATA_PATH.exists():
         raise RuntimeError(
@@ -103,8 +122,15 @@ def startup():
 
 @api.get("/health")
 def health():
-    db.list_due()  # falla si la base no se puede leer
+    if not PUBLIC:
+        db.list_due()  # falla si la base no se puede leer
     return {"status": "ok"}
+
+
+@api.get("/config")
+def config():
+    """Le dice al frontend si hay notas y estudio en esta instancia."""
+    return {"personal": not PUBLIC}
 
 
 def _send_file(request, path):
@@ -133,17 +159,23 @@ def get_strokes(request: Request):
     return _send_file(request, STROKES_PATH)
 
 
+@api.get("/recognizer")
+def get_recognizer(request: Request):
+    """Plantillas del identificador de escritura a mano (ver data/build_recognizer.py)."""
+    return _send_file(request, RECOGNIZER_PATH)
+
+
 class NoteIn(BaseModel):
     text: str
 
 
-@api.get("/notes")
+@personal.get("/notes")
 def notes_list():
     """Todas las notas no vacias, mas recientes primero (la 'bóveda')."""
     return db.list_notes()
 
 
-@api.get("/notes/{glyph}")
+@personal.get("/notes/{glyph}")
 def notes_get(glyph: str):
     note = db.get_note(glyph)
     if note is None:
@@ -151,7 +183,7 @@ def notes_get(glyph: str):
     return note
 
 
-@api.put("/notes/{glyph}")
+@personal.put("/notes/{glyph}")
 def notes_put(glyph: str, body: NoteIn):
     updated_at = datetime.now(timezone.utc).isoformat()
     return db.upsert_note(glyph, body.text, updated_at)
@@ -168,25 +200,25 @@ class ReviewIn(BaseModel):
     grade: int  # 0 otra vez, 1 dificil, 2 bien, 3 facil
 
 
-@api.get("/study/list")
+@personal.get("/study/list")
 def study_list():
     """Todos los nodos en la lista de estudio, con su estado SM-2."""
     return db.list_study_list()
 
 
-@api.get("/study/due")
+@personal.get("/study/due")
 def study_due():
     """Los que ya tocan repasar hoy (next_review <= hoy)."""
     return db.list_due()
 
 
-@api.get("/study/{glyph}")
+@personal.get("/study/{glyph}")
 def study_get(glyph: str):
     srs = db.get_srs(glyph)
     return srs or {"glyph": glyph, "in_study": False}
 
 
-@api.post("/study/add-many")
+@personal.post("/study/add-many")
 def study_add_many(body: StudyAddManyIn):
     # declarada ANTES de /study/{glyph}: FastAPI matchea rutas en orden
     # de declaracion, asi que si esto fuera despues, "add-many" se leeria
@@ -195,19 +227,19 @@ def study_add_many(body: StudyAddManyIn):
     return {"added": len(body.glyphs)}
 
 
-@api.post("/study/{glyph}")
+@personal.post("/study/{glyph}")
 def study_add(glyph: str):
     db.add_to_study(glyph)
     return db.get_srs(glyph)
 
 
-@api.delete("/study/{glyph}")
+@personal.delete("/study/{glyph}")
 def study_remove(glyph: str):
     db.remove_from_study(glyph)
     return {"ok": True}
 
 
-@api.post("/study/{glyph}/review")
+@personal.post("/study/{glyph}/review")
 def study_review(glyph: str, body: ReviewIn):
     if body.grade not in (0, 1, 2, 3):
         raise HTTPException(status_code=422, detail="grade debe ser 0, 1, 2 o 3")
@@ -373,6 +405,8 @@ def admin_kanji():
 
 
 app.include_router(api)
+if not PUBLIC:
+    app.include_router(personal)
 if ADMIN:
     app.include_router(admin)
 # Al final: "/" atrapa todo lo que no sea de la API.

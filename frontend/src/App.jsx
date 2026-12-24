@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
-import { fetchDueCards } from './api/client'
+import { fetchDueCards, session } from './api/client'
 import { useGraphData } from './hooks/useGraphData'
 import { CATEGORY_ORDER } from './graph/constants'
 import TopBar from './components/TopBar'
@@ -10,6 +10,7 @@ import DetailPanel from './components/DetailPanel'
 import NotesVault from './components/NotesVault'
 import StudyMode from './components/StudyMode'
 import DrawFinder from './components/DrawFinder'
+import Credits from './components/Credits'
 
 export default function App() {
   const { graph, error } = useGraphData()
@@ -23,10 +24,12 @@ export default function App() {
   const [vaultOpen, setVaultOpen] = useState(false)
   const [studyOpen, setStudyOpen] = useState(false)
   const [drawFinderOpen, setDrawFinderOpen] = useState(false)
+  const [creditsOpen, setCreditsOpen] = useState(false)
   const [dueCount, setDueCount] = useState(0)
   const graphRef = useRef(null)
 
   function refreshDueCount() {
+    if (!session.personal) return
     fetchDueCards()
       .then((due) => setDueCount(due.length))
       .catch(() => {})
@@ -65,11 +68,12 @@ export default function App() {
         if (studyOpen) { closeStudy(); return }
         if (drawFinderOpen) { setDrawFinderOpen(false); return }
         if (vaultOpen) { setVaultOpen(false); return }
+        if (creditsOpen) { setCreditsOpen(false); return }
         if (typing) active.blur()
         setSelectedId(null)
         return
       }
-      if (typing || vaultOpen || studyOpen || drawFinderOpen) return
+      if (typing || vaultOpen || studyOpen || drawFinderOpen || creditsOpen) return
       if (e.key === '/') {
         e.preventDefault()
         document.querySelector('.search-wrap input')?.focus()
@@ -79,13 +83,13 @@ export default function App() {
         document.querySelector('.notes-box textarea')?.focus()
         return
       }
-      if (e.key === 's' || e.key === 'S') {
+      if (session.personal && (e.key === 's' || e.key === 'S')) {
         setStudyOpen(true)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [selectedId, vaultOpen, studyOpen, drawFinderOpen])
+  }, [selectedId, vaultOpen, studyOpen, drawFinderOpen, creditsOpen])
 
   if (error) {
     return (
@@ -117,6 +121,7 @@ export default function App() {
         onOpenVault={() => setVaultOpen(true)}
         onOpenStudy={() => setStudyOpen(true)}
         onOpenDrawFinder={() => setDrawFinderOpen(true)}
+        onOpenCredits={() => setCreditsOpen(true)}
         dueCount={dueCount}
       />
       <Legend filters={filters} setFilters={setFilters} />
@@ -156,8 +161,11 @@ export default function App() {
         open={drawFinderOpen}
         onClose={() => setDrawFinderOpen(false)}
         nodesById={graph.nodesById}
+        nodesByGlyph={graph.nodesByGlyph}
+        adjacency={graph.adjacency}
         onSelect={(id) => selectAndCenter(id, { center: true })}
       />
+      <Credits open={creditsOpen} onClose={() => setCreditsOpen(false)} />
     </div>
   )
 }

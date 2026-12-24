@@ -1,8 +1,16 @@
 # Hospedar Grapheme en una Raspberry Pi
 
-Un solo proceso (FastAPI) sirve la web y la API en `127.0.0.1:8055`, y
-`tailscale serve` lo publica con HTTPS **solo dentro de la tailnet**. No
-hay login: no lo publiques en internet así (ni Funnel ni otro túnel).
+Corren dos procesos del mismo código (FastAPI, web y API):
+
+| Servicio | Puerto | Quién llega | Qué incluye |
+|---|---|---|---|
+| `grapheme` | `127.0.0.1:8055` | Solo la tailnet, con `tailscale serve` | Todo, con notas y repasos |
+| `grapheme-publico` | `127.0.0.1:8155` | Internet, por un túnel de Cloudflare | Grafo e identificador |
+
+No hay login, así que **nunca publiques el 8055**: cualquiera podría leer
+y borrar las notas. La versión pública (`GRAPHEME_PUBLIC=1`) no registra
+esas rutas ni abre la base, y systemd le impide leer `datos/` y
+`respaldos/`.
 
 ## Qué queda en la Pi
 
@@ -31,6 +39,19 @@ Solo la primera vez, para que arranque sin sesión abierta y publicarlo:
 ssh frambuesa-yi 'loginctl enable-linger'
 ssh frambuesa-yi 'sudo tailscale serve --bg --https=8055 http://127.0.0.1:8055'
 ```
+
+## Publicar en internet
+
+La web pública sale por un túnel saliente, sin abrir puertos. En
+Cloudflare, el túnel de la Pi (`tabularium-frambuesa`, compartido con
+Tabularium) lleva esta ruta:
+
+- Nombre: `grapheme.remlam.dev`
+- Servicio: `http://127.0.0.1:8155`
+
+Para cortar el acceso: `systemctl --user disable --now grapheme-publico`.
+El siguiente despliegue la vuelve a prender; para quitarla de verdad,
+borra también la ruta del túnel.
 
 ## Copia en otra máquina
 

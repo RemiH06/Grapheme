@@ -1,3 +1,4 @@
+import { session } from '../api/client'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { forceSimulation, forceLink, forceManyBody, forceCenter, forceCollide, forceX, forceY } from 'd3-force'
 import { CATEGORY_INFO, OTHER_CATEGORY_KEY } from '../graph/constants'
@@ -291,12 +292,44 @@ const RadicalGraph = forwardRef(function RadicalGraph(
     }
 
     let dragging = null, panning = false, panStart = null, moved = false
+    const fingers = new Map() // pointerId -> posicion en pantalla
+    let pinch = null
+    let downAt = null
+
+    const zoomAt = (sp, factor) => {
+      const w = toWorld(sp.x, sp.y)
+      const v = viewRef.current
+      v.k = Math.max(0.25, Math.min(5, v.k * factor))
+      v.x = sp.x - w.x * v.k
+      v.y = sp.y - w.y * v.k
+    }
+    const readPinch = () => {
+      const [a, b] = [...fingers.values()]
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }
+    }
+    const release = () => {
+      if (dragging) {
+        dragging.fx = null
+        dragging.fy = null
+        simRef.current?.alphaTarget(0)
+      }
+      dragging = null
+      panning = false
+    }
 
     function onDown(e) {
       const sp = screenPos(e)
+      fingers.set(e.pointerId, sp)
+      if (fingers.size === 2) {
+        release()
+        pinch = readPinch()
+        return
+      }
+      if (fingers.size > 2) return
       const w = toWorld(sp.x, sp.y)
       const n = nodeAt(w.x, w.y)
       moved = false
+      downAt = sp
       if (n) {
         dragging = n
         simRef.current?.alphaTarget(0.15).restart()
@@ -310,6 +343,19 @@ const RadicalGraph = forwardRef(function RadicalGraph(
     }
     function onMove(e) {
       const sp = screenPos(e)
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, sp)
+      if (pinch) {
+        if (fingers.size < 2) return
+        const now = readPinch()
+        viewRef.current.x += now.x - pinch.x
+        viewRef.current.y += now.y - pinch.y
+        zoomAt(now, now.d / pinch.d)
+        pinch = now
+        drawRef.current()
+        return
+      }
+      // un toque nunca es del todo inmovil: menos de 5 px cuenta como toque
+      if (e.pointerType !== 'mouse' && (dragging || panning) && !moved && Math.hypot(sp.x - downAt.x, sp.y - downAt.y) < 5) return
       if (dragging) {
         const w = toWorld(sp.x, sp.y)
         dragging.fx = w.x
@@ -331,47 +377,46 @@ const RadicalGraph = forwardRef(function RadicalGraph(
         }
       }
     }
-    function onUp() {
-      if (dragging) {
-        if (!moved) onSelect(dragging.id)
-        dragging.fx = null
-        dragging.fy = null
-        simRef.current?.alphaTarget(0)
+    function onUp(e) {
+      fingers.delete(e.pointerId)
+      if (pinch) {
+        if (fingers.size === 0) pinch = null
+        return
       }
-      dragging = null
-      panning = false
+      if (dragging && !moved && e.type === 'pointerup') onSelect(dragging.id)
+      release()
     }
     function onWheel(e) {
       e.preventDefault()
       const sp = screenPos(e)
-      const w = toWorld(sp.x, sp.y)
-      const v = viewRef.current
-      const f = e.deltaY < 0 ? 1.12 : 1 / 1.12
-      const nk = Math.max(0.25, Math.min(5, v.k * f))
-      v.x = sp.x - w.x * nk
-      v.y = sp.y - w.y * nk
-      v.k = nk
+      zoomAt(sp, e.deltaY < 0 ? 1.12 : 1 / 1.12)
       drawRef.current()
     }
     function onResize() {
+      if (stage.clientWidth === sizeRef.current.w && stage.clientHeight === sizeRef.current.h) return
       setSize()
+      drawRef.current()
       simRef.current?.force('center', forceCenter(sizeRef.current.w / 2, sizeRef.current.h / 2).strength(0.02))
       simRef.current?.alpha(0.3).restart()
     }
 
-    canvas.addEventListener('mousedown', onDown)
-    window.addEventListener('mousemove', onMove)
-    window.addEventListener('mouseup', onUp)
+    canvas.addEventListener('pointerdown', onDown)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
     canvas.addEventListener('wheel', onWheel, { passive: false })
-    window.addEventListener('resize', onResize)
+    // el escenario tambien cambia de alto sin que cambie la ventana (al cargar las tipografias)
+    const observer = new ResizeObserver(onResize)
+    observer.observe(stage)
     canvas.style.cursor = 'grab'
 
     return () => {
-      canvas.removeEventListener('mousedown', onDown)
-      window.removeEventListener('mousemove', onMove)
-      window.removeEventListener('mouseup', onUp)
+      canvas.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
       canvas.removeEventListener('wheel', onWheel)
-      window.removeEventListener('resize', onResize)
+      observer.disconnect()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -465,7 +510,7 @@ const RadicalGraph = forwardRef(function RadicalGraph(
       <div className="hint">
         Arrastra el fondo para mover el mapa · rueda para zoom · arrastra un nodo para acomodarlo · clic para ver el
         detalle (flecha = componente → contenedor, punteado = solo suena igual) · <kbd>/</kbd> buscar ·{' '}
-        <kbd>N</kbd> ir a notas · <kbd>S</kbd> estudiar · <kbd>Esc</kbd> cerrar
+        {session.personal && <><kbd>N</kbd> ir a notas · <kbd>S</kbd> estudiar · </>}<kbd>Esc</kbd> cerrar
       </div>
       <div className="counts">
         {counts.radicals} radicales · {counts.compounds} caracteres · {counts.edges} conexiones

@@ -20,7 +20,10 @@ def test_health_y_datos(client):
     glyphs = [n["glyph"] for k in ("radicals", "characters", "extras") for n in graph[k]]
     assert len(glyphs) == len(set(glyphs))  # notas y repasos usan el glifo como clave
     assert "水" in client.get("/api/strokes").json()
-
+    # toda plantilla del identificador lleva a un nodo que existe
+    templates = client.get("/api/recognizer").json()
+    assert {t[1] for t in templates} <= set(glyphs)
+    assert ("氵", "水") in {(t[0], t[1]) for t in templates}
 
 
 def test_no_reenvia_lo_que_el_navegador_ya_tiene(client):
@@ -63,6 +66,29 @@ def test_rechaza_escrituras_de_otro_sitio(client):
     assert r.status_code == 403
     assert client.get("/api/study/list").json() == []
     assert client.post("/api/study/木", headers={"Sec-Fetch-Site": "same-origin"}).status_code == 200
+
+
+def test_version_publica_no_toca_lo_personal(tmp_path, monkeypatch):
+    base = tmp_path / "notes.db"
+    monkeypatch.setenv("GRAPHEME_PUBLIC", "1")
+    monkeypatch.setattr(db, "DB_PATH", base)
+    try:
+        with TestClient(importlib.reload(main).app) as c:
+            assert c.get("/api/health").status_code == 200
+            assert c.get("/api/config").json() == {"personal": False}
+            assert c.get("/api/graph").status_code == 200
+            for ruta in ("notes", "notes/木", "study/list", "study/due", "study/木", "admin/radicals"):
+                assert c.get(f"/api/{ruta}").status_code == 404, ruta
+            assert c.put("/api/notes/木", json={"text": "x"}).status_code in (404, 405)
+            assert c.post("/api/study/木").status_code in (404, 405)
+            assert c.delete("/api/study/木").status_code in (404, 405)
+        assert not base.exists()
+        monkeypatch.setenv("GRAPHEME_ADMIN", "1")
+        with pytest.raises(RuntimeError):
+            importlib.reload(main)
+    finally:
+        monkeypatch.undo()
+        importlib.reload(main)
 
 
 @pytest.mark.parametrize("valor, esperado", [("0", 404), ("1", 200)])

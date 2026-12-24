@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { addManyToStudy } from '../api/client'
+import { addManyToStudy, session } from '../api/client'
 import { CATEGORY_INFO, ROLE_LABEL } from '../graph/constants'
 import { useNotes } from '../hooks/useNotes'
 import { useStudyStar } from '../hooks/useStudyStar'
@@ -37,8 +37,9 @@ function matchesLangFilter(n, langFilter) {
 }
 
 export default function DetailPanel({ node, nodesById, adjacency, onClose, onSelect, onStudyChange, langFilter }) {
-  const notes = useNotes(node?.glyph)
-  const star = useStudyStar(node?.glyph)
+  const mine = session.personal ? node?.glyph : undefined
+  const notes = useNotes(mine)
+  const star = useStudyStar(mine)
   if (!node) return <div className="panel" />
 
   async function toggleStar() {
@@ -83,9 +84,11 @@ export default function DetailPanel({ node, nodesById, adjacency, onClose, onSel
       </div>
 
       <div className="panel-body">
-        <button className={`study-star${star.inStudy ? ' on' : ''}`} onClick={toggleStar} style={{ marginBottom: 14 }}>
-          <StarIcon size={14} filled={star.inStudy} /> {star.inStudy ? 'En mi lista de estudio' : 'Agregar a mi lista de estudio'}
-        </button>
+        {session.personal && (
+          <button className={`study-star${star.inStudy ? ' on' : ''}`} onClick={toggleStar} style={{ marginBottom: 14 }}>
+            <StarIcon size={14} filled={star.inStudy} /> {star.inStudy ? 'En mi lista de estudio' : 'Agregar a mi lista de estudio'}
+          </button>
+        )}
 
         <div className="badges">
           {node.category && (
@@ -176,6 +179,7 @@ export default function DetailPanel({ node, nodesById, adjacency, onClose, onSel
           <ConnList conns={usedIn} nodesById={nodesById} onSelect={onSelect} showJa={showJa} showZh={showZh} />
         )}
 
+        {session.personal && (<>
         <div className="section-title">Notas personales</div>
         <div className="notes-box">
           <textarea
@@ -185,6 +189,7 @@ export default function DetailPanel({ node, nodesById, adjacency, onClose, onSel
           />
           <div className="notes-status">{notes.status}</div>
         </div>
+        </>)}
       </div>
     </div>
   )
@@ -193,6 +198,7 @@ export default function DetailPanel({ node, nodesById, adjacency, onClose, onSel
 function AddAllButton({ conns, nodesById, onDone }) {
   const [done, setDone] = useState(false)
   const items = conns.map((c) => nodesById.get(c.id)).filter(Boolean)
+  if (!session.personal) return null
   if (done) return <span className="add-all-btn" style={{ color: 'var(--muted)', cursor: 'default' }}>agregadas <CheckIcon size={12} /></span>
   return (
     <button

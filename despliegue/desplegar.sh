@@ -26,22 +26,26 @@ venv/bin/pip install -q --disable-pip-version-check -r "versiones/$version/backe
 cp "versiones/$version"/despliegue/grapheme*.{service,timer} ~/.config/systemd/user/
 systemctl --user daemon-reload
 ln -sfn "versiones/$version" actual
-systemctl --user enable -q grapheme.service
+systemctl --user enable -q grapheme.service grapheme-publico.service
 systemctl --user enable -q --now grapheme-respaldo.timer
-systemctl --user restart grapheme.service
+systemctl --user restart grapheme.service grapheme-publico.service
 
 responde() {
   for _ in $(seq 20); do
-    curl -fs http://127.0.0.1:8055/api/health >/dev/null && return 0
+    curl -fs http://127.0.0.1:8055/api/health >/dev/null &&
+      curl -fs http://127.0.0.1:8155/api/config | grep -q '"personal":false' && return 0
     sleep 1
   done
   return 1
 }
 if ! responde; then
-  journalctl --user -u grapheme -n 20 --no-pager >&2
+  # la publica primero: si esta version la dejo mal, no debe quedar en internet
+  systemctl --user stop grapheme-publico.service
+  journalctl --user -u grapheme -u grapheme-publico -n 20 --no-pager >&2
   if [[ -n $previa ]]; then
     ln -sfn "$previa" actual
     systemctl --user restart grapheme.service
+    curl -fs http://127.0.0.1:8055/api/config | grep -q personal && systemctl --user start grapheme-publico.service
     echo "La version $version no responde; se regreso a $previa" >&2
   fi
   exit 1

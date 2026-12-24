@@ -1,0 +1,120 @@
+package com.irofactory.grapheme
+
+import android.content.Context
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+class Library(val graph: Graph) {
+    val index = SearchIndex(graph)
+
+    companion object {
+        @Volatile private var cached: Library? = null
+        @Volatile private var cachedRecognizer: Recognizer? = null
+
+        /** Aparte del grafo: tarda más y solo hace falta para dibujar. */
+        fun recognizer(context: Context): Recognizer = cachedRecognizer ?: synchronized(Recognizer) {
+            cachedRecognizer ?: Recognizer.parse(
+                context.assets.open("recognizer.json").bufferedReader().use { it.readText() },
+            ).also { cachedRecognizer = it }
+        }
+
+        /** El grafo vive en memoria mientras viva el proceso: girar la pantalla no lo vuelve a leer. */
+        fun load(context: Context): Library = cached ?: synchronized(this) {
+            cached ?: Library(
+                Graph.parse(context.assets.open("graph_data.json").bufferedReader().use { it.readText() }),
+            ).also { cached = it }
+        }
+    }
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            GraphemeTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Box(Modifier.safeDrawingPadding()) { App() }
+                }
+            }
+        }
+    }
+}
+
+private const val ABOUT = "about"
+private const val DRAW = "draw"
+
+@Composable
+private fun App() {
+    val context = LocalContext.current
+    val library by produceState<Library?>(null) {
+        value = withContext(Dispatchers.Default) { Library.load(context.applicationContext) }
+    }
+    val speaker = remember { Speaker(context) { Toast.makeText(context, it, Toast.LENGTH_LONG).show() } }
+    DisposableEffect(speaker) { onDispose { speaker.close() } }
+
+    val prefs = remember { context.getSharedPreferences("ajustes", Context.MODE_PRIVATE) }
+    var lang by remember {
+        mutableStateOf(Lang.entries.firstOrNull { it.name == prefs.getString("lang", null) } ?: Lang.ALL)
+    }
+
+    // Pila de pantallas por glifo: la vacía es la búsqueda
+    var stack by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val states = rememberSaveableStateHolder()
+    fun back() {
+        states.removeState(stack.size)
+        stack = stack.dropLast(1)
+    }
+    BackHandler(enabled = stack.isNotEmpty()) { back() }
+
+    val lib = library ?: return
+    states.SaveableStateProvider(stack.size) {
+        val top = stack.lastOrNull()
+        val node = top?.let { lib.graph.byGlyph[it] }
+        when {
+            top == ABOUT -> AboutScreen(onBack = ::back)
+            top == DRAW -> DrawScreen(lib.graph, lang, onBack = ::back, onOpen = { stack = stack + it.glyph })
+            node != null -> DetailScreen(
+                graph = lib.graph,
+                node = node,
+                lang = lang,
+                onBack = ::back,
+                onOpen = { stack = stack + it.glyph },
+                onSpeak = { speaker.speak(node.glyph, node.localeTag(lang)) },
+            )
+            else -> SearchScreen(
+                library = lib,
+                lang = lang,
+                onLang = {
+                    lang = it
+                    prefs.edit().putString("lang", it.name).apply()
+                },
+                onOpen = { stack = listOf(it.glyph) },
+                onDraw = { stack = listOf(DRAW) },
+                onAbout = { stack = listOf(ABOUT) },
+            )
+        }
+    }
+}

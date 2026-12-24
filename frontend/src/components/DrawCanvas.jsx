@@ -6,8 +6,9 @@ const SIZE = 260
  * (pointerdown -> pointerup) como una lista de puntos [x,y] en
  * coordenadas del canvas. `strokeColors`, si se pasa, pinta cada trazo
  * ya dibujado con ese color (feedback de calificación por trazo) en vez
- * del color de tinta normal. */
-const DrawCanvas = forwardRef(function DrawCanvas({ strokeColors }, ref) {
+ * del color de tinta normal. `onChange` recibe los trazos al levantar la
+ * pluma, deshacer o borrar. */
+const DrawCanvas = forwardRef(function DrawCanvas({ strokeColors, onChange }, ref) {
   const canvasRef = useRef(null)
   const strokesRef = useRef([]) // [[ [x,y], ... ], ...]
   const drawingRef = useRef(false)
@@ -49,15 +50,19 @@ const DrawCanvas = forwardRef(function DrawCanvas({ strokeColors }, ref) {
 
   useEffect(redraw, [strokeColors])
 
+  const getStrokes = () => strokesRef.current.filter((s) => s.length > 1)
+
   useImperativeHandle(ref, () => ({
-    getStrokes: () => strokesRef.current.filter((s) => s.length > 1),
+    getStrokes,
     clear: () => {
       strokesRef.current = []
       redraw()
+      onChange?.([])
     },
     undo: () => {
       strokesRef.current.pop()
       redraw()
+      onChange?.(getStrokes())
     },
     isEmpty: () => strokesRef.current.every((s) => s.length === 0),
   }))
@@ -84,7 +89,9 @@ const DrawCanvas = forwardRef(function DrawCanvas({ strokeColors }, ref) {
   }
 
   function onPointerUp() {
+    if (!drawingRef.current) return
     drawingRef.current = false
+    onChange?.(getStrokes())
   }
 
   return (
@@ -96,7 +103,7 @@ const DrawCanvas = forwardRef(function DrawCanvas({ strokeColors }, ref) {
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerLeave={onPointerUp}
+      onPointerCancel={onPointerUp}
     />
   )
 })

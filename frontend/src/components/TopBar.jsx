@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { session } from '../api/client'
 import { KIND_LABEL } from '../graph/constants'
 import { BookIcon, BookmarkIcon, PencilIcon } from './icons'
 
@@ -6,7 +7,7 @@ function norm(s) {
   return (s || '').toString().toLowerCase()
 }
 
-export default function TopBar({ nodesById, filters, setFilters, onSelectSearch, onOpenVault, onOpenStudy, onOpenDrawFinder, dueCount }) {
+export default function TopBar({ nodesById, filters, setFilters, onSelectSearch, onOpenVault, onOpenStudy, onOpenDrawFinder, onOpenCredits, dueCount }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
@@ -102,20 +103,26 @@ export default function TopBar({ nodesById, filters, setFilters, onSelectSearch,
         className={`toggle-pill${filters.showAllRadicals ? ' on' : ''}`}
         onClick={() => setFilters((f) => ({ ...f, showAllRadicals: !f.showAllRadicals }))}
       >
-        <span className="sw" /> Ver los 243 radicales
+        <span className="sw" /> Ver todos los radicales
       </button>
 
-      <button className="vault-btn" onClick={onOpenStudy}>
-        <BookIcon size={16} /> <span className="label">Estudiar{dueCount > 0 ? ` (${dueCount})` : ''}</span>
-      </button>
+      {session.personal && (
+        <>
+          <button className="vault-btn" aria-label="Estudiar" onClick={onOpenStudy}>
+            <BookIcon size={16} /> <span className="label">Estudiar{dueCount > 0 ? ` (${dueCount})` : ''}</span>
+          </button>
 
-      <button className="vault-btn" onClick={onOpenVault}>
-        <BookmarkIcon size={16} /> <span className="label">Mis notas</span>
-      </button>
+          <button className="vault-btn" aria-label="Mis notas" onClick={onOpenVault}>
+            <BookmarkIcon size={16} /> <span className="label">Mis notas</span>
+          </button>
+        </>
+      )}
 
       <button className="vault-btn" onClick={onOpenDrawFinder} title="Dibuja un carácter para encontrarlo">
-        <PencilIcon size={16} /> <span className="label">Buscar por trazo</span>
+        <PencilIcon size={16} /> Dibujar
       </button>
+
+      <button className="toggle-pill" onClick={onOpenCredits}>Acerca de</button>
     </div>
   )
 }

@@ -60,9 +60,9 @@ versionan, ver `.gitignore`):
 
 | Fuente | Repo | Para qué | Licencia |
 |---|---|---|---|
-| kanji-data | [davidluzgouveia/kanji-data](https://github.com/davidluzgouveia/kanji-data) | Los 2136 kanji jōyō oficiales: JLPT (escala no oficial post-2010, la única que existe hoy), grado escolar, frecuencia real (corpus de periódico), on'yomi/kun'yomi, significado en inglés | MIT |
+| kanji-data | [davidluzgouveia/kanji-data](https://github.com/davidluzgouveia/kanji-data) | Los 2136 kanji jōyō oficiales: JLPT (escala no oficial post-2010, la única que existe hoy), grado escolar, frecuencia real (corpus de periódico), on'yomi/kun'yomi, significado en inglés | MIT (el código); los datos vienen de KANJIDIC, © EDRDG, CC BY-SA 4.0 |
 | chinese-hsk-and-frequency-lists | [alyssabedard/...](https://github.com/alyssabedard/chinese-hsk-and-frequency-lists) | Los 3000 hanzi HSK 3.0 oficiales (niveles 1-9), pinyin, frecuencia real (Jun Da, corpus moderno de ~200M caracteres) | MIT / CC BY-SA 4.0 |
-| makemeahanzi | [skishore/makemeahanzi](https://github.com/skishore/makemeahanzi) | Descomposición posicional (IDS, Ideographic Description Sequences) + etimología con rol semántico/fonético, para ~9500 caracteres | MIT |
+| makemeahanzi | [skishore/makemeahanzi](https://github.com/skishore/makemeahanzi) | Descomposición posicional (IDS, Ideographic Description Sequences) + etimología con rol semántico/fonético, para ~9500 caracteres | `dictionary.txt`: LGPL-3.0 o posterior; `graphics.txt`: Arphic Public License |
 | KanjiVG | [KanjiVG/kanjivg](https://github.com/KanjiVG/kanjivg) | Descomposición de trazos específica de Japón (`kvg:element`/`kvg:position`/`kvg:phon`), único respaldo que sí conoce la forma *shinjitai* | CC BY-SA 3.0 |
 
 `components_of()` en `build_dataset.py` prueba las fuentes en cascada,
@@ -187,8 +187,7 @@ corpus: no un número inventado, y japonés/chino no son comparables
     un compuesto real fuera de catálogo.
   - 齊 dejó de estar aislado: se fusionó con su forma simplificada 齐
     (sección 2), que sí es HSK 3 y aparece en 济/剂/挤.
-- **6 caracteres (0.16%) y 25 componentes "extra" sin dominio semántico
-  resoluble**: ver secciones 9 y 10 para el porqué y el mecanismo
+- **25 componentes "extra" sin dominio semántico resoluble**: ver secciones 9 y 10 para el porqué y el mecanismo
   completo de clasificación.
 - **Tier / nombres de nivel del Excel**: parseados parcialmente,
   no conectados a la UI (ver sección 1).
@@ -253,52 +252,64 @@ Dos fuentes en cascada:
   resto de la secuencia se re-sincroniza sola. Sigue penalizando tener
   más o menos trazos que los reales (`countPenalty`), pero ya no deja
   que ese desfase arruine la comparación de todo lo que sigue.
-- **Encontrador de símbolos por dibujo** (`DrawFinder.jsx`): el sentido
-  inverso, buscar qué carácter es a partir de un dibujo sin saber su
-  nombre. Aquí el orden de trazo y en cuántos trazos se partió el
-  dibujo **no** deberían importar (es reconocer una forma, no evaluar
-  caligrafía).
+- **Identificador de símbolos escritos a mano**: ver la sección 8.1.
 
-  La primera versión sí filtraba candidatos por conteo de trazos (±1)
-  y comparaba trazo por trazo. El usuario reportó que la inferencia se
-  sentía sesgada hacia caracteres comunes al escribir en cursiva o sin
-  el orden correcto: comprobado con datos reales (学, 8 trazos,
-  fusionado a mano en 4 "trazos" de cursiva). El propio 学 seguía
-  siendo la mejor coincidencia real por forma, pero el filtro de ±1
-  trazo lo descartaba de la competencia por completo, dejando ganar
-  solo a caracteres de 3-4 trazos sin relación (手, 予, 干...), que
-  además tienden a ser los más comunes del catálogo. No era sesgo
-  hacia la frecuencia real (`findCandidates` nunca usa ese dato); era
-  que solo los caracteres simples podían competir siquiera.
+### 8.1 Identificador de símbolos escritos a mano
 
-  El arreglo (`findCandidates` en `utils/strokeMatch.js`) trata el
-  dibujo como una nube de puntos sin orden ni conectividad entre
-  trazos (distancia "Chamfer": cada punto busca su vecino más cercano
-  del otro lado, en ambas direcciones), en vez de comparar trazo por
-  trazo. Un intento intermedio (concatenar todos los trazos en un solo
-  camino y re-muestrear por longitud de arco) tampoco sirvió: el salto
-  entre el final de un trazo y el inicio del siguiente se contaba como
-  distancia real, así que dos trazos bien dibujados pero separados
-  (ej. una cruz simple para 十) se comparaban peor de lo que debían.
-  Esto trajo un segundo sesgo, tambien reportado por el usuario: un
-  dibujo simple encontraba caracteres muy complejos (10-17 trazos)
-  casi empatados con la respuesta simple correcta. La causa es una
-  asimetria real de la distancia Chamfer cuando las dos nubes de
-  puntos tienen tamaños muy distintos: un carácter de 17 trazos aporta
-  ~4 veces más puntos que uno de 4, repartidos por todo el cuadrado
-  0-1, así que CUALQUIER dibujo tiene más chance de caer cerca de
-  alguno de esos puntos solo por azar, sin que la forma real se
-  parezca en nada. Comprobado: una simple línea horizontal encontraba
-  一 correctamente pero con caracteres de 13-17 trazos casi empatados
-  unos puntos después.
+El sentido inverso del quiz: qué carácter es, a partir del dibujo. Aquí
+el orden y el número de trazos no deben importar, porque quien escribe
+ligado junta varios en uno.
 
-  El arreglo final: en vez de diluir cada nube proporcionalmente a su
-  propio tamaño (1 de cada 3 puntos), se limita a ambos lados (dibujo y
-  cada candidato) al mismo tope fijo de 24 puntos (`CLOUD_CAP` en
-  `utils/strokeMatch.js`): así un carácter complejo ya no aporta más
-  "oportunidades" de coincidir por pura densidad de puntos. De paso
-  resuelve el costo de comparar ~2865 candidatos (una búsqueda completa
-  corre en ~200ms).
+Corre en el dispositivo, sin red: `utils/recognizer.js` en la web y
+`Recognizer.kt` en Android. Los dos dan los mismos resultados;
+`frontend/scripts/recognizer-cases.mjs` genera los casos con que se
+prueba.
+
+**Plantillas** (`data/build_recognizer.py`, `recognizer.json`): 7075, que
+cubren 4221 de los 4231 nodos. Un carácter que está en KanjiVG y en
+makemeahanzi lleva dos, porque la forma japonesa y la china pueden
+diferir. Hay 79 formas variantes que llevan a su nodo (氵 a 水). Cada
+plantilla dice qué trazos forman cada pieza del grafo.
+
+**Comparación**, en dos pasos:
+
+1. Un filtro rápido: en cada celda de una rejilla de 8×8, cuánta tinta
+   va en cada dirección. Deja 80 candidatos.
+2. Una comparación fina que suma seis medidas: esa misma forma, la
+   distancia entre los dos dibujos como nubes de puntos con dirección, el
+   punto que peor coincide, el mejor emparejamiento entre trazos (método
+   húngaro, sin importar el orden), la diferencia en número de trazos y
+   el parecido de cada pieza por separado, en su propio marco.
+
+Los pesos se ajustaron con dibujos reales de Tomoe (LGPL), que se usan
+solo para ajustar y medir, y no se redistribuyen.
+
+**Resultados**, con dibujos japoneses que no se usaron al ajustar. Acierto
+a la primera:
+
+| Letra | Buscador anterior | Identificador |
+|---|---|---|
+| Normal | 58.8 % | 97 a 98 % |
+| Ligada (simulada) | 12.9 % | 93 a 95 % |
+| Descuidada (simulada) | 12.5 % | 91 a 93 % |
+
+Entre los 8 primeros, de 97 a 100 %. "Ligada" y "descuidada" son
+deformaciones hechas por código sobre los dibujos reales, no letra de
+personas escribiendo así. Con los dibujos chinos el acierto fue de 100 %,
+pero no se da por bueno: quizá no sean independientes de las plantillas.
+
+**Qué aportó el grafo.** Comparar trazo por trazo ayuda mucho. Comparar por
+piezas mejora poco cuando se dibuja el carácter completo (de 0.2 a 0.7
+puntos), pero permite dibujar solo la parte que se recuerda y pedir los
+caracteres que la contienen. Una pieza sola se reconoce a la primera el
+91.4 % de las veces.
+
+**Sin plantilla** (ninguna fuente trae sus trazos): ⺁ ⺺ ⻭ 㐅 龴 𠀎 𠀔 𠂈
+𰀁 𱍸.
+
+El buscador anterior comparaba solo nubes de 24 puntos, sin dirección ni
+trazos. Antes de ese hubo otro que descartaba por número de trazos, y por
+eso fallaba con letra ligada.
 
 ## 9. Dominios semánticos: clasificación directa, no clustering
 

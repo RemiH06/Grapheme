@@ -1,0 +1,1 @@
+<resources><style name="Theme.Grapheme" parent="android:Theme.Material.NoActionBar"><item name="android:windowBackground">@color/page</item></style></resources>

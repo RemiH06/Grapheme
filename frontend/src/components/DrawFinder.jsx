@@ -1,26 +1,49 @@
 import { useEffect, useRef, useState } from 'react'
-import { useStrokesData } from '../hooks/useStrokesData'
-import { findCandidates } from '../utils/strokeMatch'
+import { KIND_LABEL } from '../graph/constants'
+import { useRecognizer } from '../hooks/useRecognizer'
+import { recognize } from '../utils/recognizer'
 import DrawCanvas from './DrawCanvas'
 import { CloseIcon, PencilIcon } from './icons'
 
-/** El sentido inverso del trazado a mano: el usuario dibuja un carácter
- * que no recuerda cómo se busca y la app propone los candidatos del
- * catálogo cuyos trazos reales (KanjiVG) se parecen más, comparando
- * contra el mismo índice que usa el quiz de trazado en StudyMode. */
-export default function DrawFinder({ open, onClose, nodesById, onSelect }) {
+const MAX_WITH_PIECE = 40
+
+/** Piezas por las que vale la pena filtrar: el mejor candidato (quizá
+ * solo se dibujó esa parte) y las piezas de los dos primeros. Se omiten
+ * los trazos sueltos, que están en casi todo. */
+function piecesFrom(results, nodesByGlyph, nodesById, adjacency) {
+  const found = new Map()
+  const add = (n) => {
+    if (n && n.strokeCount !== 1 && adjacency.get(n.id).some((c) => c.direction === 'owner')) found.set(n.glyph, n)
+  }
+  results.slice(0, 2).forEach((r, i) => {
+    const n = nodesByGlyph.get(r.node)
+    if (!n) return
+    if (i === 0) add(n)
+    adjacency.get(n.id).forEach((c) => c.direction === 'component' && add(nodesById.get(c.id)))
+  })
+  return [...found.values()].slice(0, 6)
+}
+
+/** Dibujar para encontrar: reconoce lo dibujado al levantar la pluma y,
+ * si solo se recuerda una parte, lista los caracteres que la contienen. */
+export default function DrawFinder({ open, onClose, nodesById, nodesByGlyph, adjacency, onSelect }) {
   const canvasRef = useRef(null)
-  const strokesData = useStrokesData()
-  const [results, setResults] = useState(null) // null antes de buscar
+  const { templates, error } = useRecognizer(open)
+  const [strokes, setStrokes] = useState([])
+  const [piece, setPiece] = useState(null)
+  const [results, setResults] = useState([])
 
-  function undo() {
-    canvasRef.current?.undo()
-  }
+  useEffect(() => {
+    if (!open) {
+      setStrokes([])
+      setPiece(null)
+    }
+  }, [open])
 
-  function clear() {
-    canvasRef.current?.clear()
-    setResults(null)
-  }
+  useEffect(() => {
+    setResults(templates ? recognize(templates, strokes) : [])
+    setPiece(null)
+  }, [templates, strokes])
 
   // Ctrl/Cmd+Z para deshacer, Backspace/Delete para borrar todo -- solo
   // mientras este modal esta abierto, y sin input de texto de por medio
@@ -30,10 +53,10 @@ export default function DrawFinder({ open, onClose, nodesById, onSelect }) {
     function onKeyDown(e) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault()
-        undo()
+        canvasRef.current?.undo()
       } else if (e.key === 'Backspace' || e.key === 'Delete') {
         e.preventDefault()
-        clear()
+        canvasRef.current?.clear()
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -42,69 +65,93 @@ export default function DrawFinder({ open, onClose, nodesById, onSelect }) {
 
   if (!open) return null
 
-  function search() {
-    if (!canvasRef.current || !strokesData) return
-    const strokes = canvasRef.current.getStrokes()
-    if (strokes.length === 0) return
-    setResults(findCandidates(strokes, strokesData, 8))
+  const pieces = piecesFrom(results, nodesByGlyph, nodesById, adjacency)
+
+  function withPiece() {
+    const owners = adjacency.get(piece.id).filter((c) => c.direction === 'owner').map((c) => nodesById.get(c.id))
+    const unique = [...new Set(owners)]
+    // Si lo dibujado es la pieza misma, parecerse a ella no ordena nada: van los más usados primero
+    if (piece.glyph === results[0]?.node) {
+      const use = (n) => Math.max(n.freqJa || 0, n.freqZh || 0)
+      return unique.sort((a, b) => use(b) - use(a)).slice(0, MAX_WITH_PIECE)
+    }
+    const glyphs = new Set(unique.map((n) => n.glyph))
+    return recognize(templates.filter((t) => glyphs.has(t.node)), strokes, MAX_WITH_PIECE).map((r) =>
+      nodesByGlyph.get(r.node),
+    )
   }
 
-  function pick(glyph) {
-    // el id del nodo no esta en el indice de trazos (solo el glifo);
-    // buscarlo entre los nodos ya cargados por glifo
-    for (const n of nodesById.values()) {
-      if (n.glyph === glyph) {
-        onSelect(n.id)
-        onClose()
-        return
-      }
-    }
-  }
+  const rows = piece
+    ? withPiece().map((n) => ({ n, glyph: n.glyph }))
+    : results.map((r) => ({ n: nodesByGlyph.get(r.node), glyph: r.glyph, share: r.share }))
 
   return (
     <div className="modal-backdrop open" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal draw-finder-modal">
         <div className="modal-head">
           <h2>
-            <PencilIcon size={17} /> Encontrador por dibujo
+            <PencilIcon size={17} /> Encontrar por dibujo
           </h2>
           <button className="panel-close" aria-label="Cerrar" onClick={onClose}>
             <CloseIcon />
           </button>
         </div>
         <div className="study-body">
-          <div className="draw-missing" style={{ marginBottom: 4 }}>
-            Dibuja el carácter que no recuerdas cómo se busca.
-          </div>
-          <DrawCanvas ref={canvasRef} />
+          <DrawCanvas ref={canvasRef} onChange={setStrokes} />
           <div className="draw-tools">
-            <button className="draw-tool-btn" onClick={undo} title="Deshacer (Ctrl+Z)">
+            <button className="draw-tool-btn" onClick={() => canvasRef.current?.undo()} title="Deshacer (Ctrl+Z)">
               Deshacer <kbd>Ctrl+Z</kbd>
             </button>
-            <button className="draw-tool-btn" onClick={clear} title="Borrar todo (Retroceso)">
+            <button className="draw-tool-btn" onClick={() => canvasRef.current?.clear()} title="Borrar todo (Retroceso)">
               Borrar <kbd>⌫</kbd>
             </button>
           </div>
-          <button className="study-reveal" onClick={search} disabled={!strokesData}>
-            {strokesData ? 'Buscar' : 'Cargando datos de trazo...'}
-          </button>
 
-          {results !== null && (
-            <div className="conn-list" style={{ width: '100%', marginTop: 4 }}>
-              {results.length === 0 && <div className="draw-missing">Sin candidatos parecidos.</div>}
-              {results.map((r) => {
-                const n = Array.from(nodesById.values()).find((x) => x.glyph === r.glyph)
-                return (
-                  <button className="conn-item" key={r.glyph} onClick={() => pick(r.glyph)}>
-                    <span className="g">{r.glyph}</span>
-                    <span className="info">
-                      <div className="m">{n?.meaning || r.glyph}</div>
-                      <div className="r">{[n?.onyomi, n?.kunyomi, n?.pinyin].filter(Boolean).join(' · ')}</div>
-                    </span>
-                    <span className="role-tag">{r.score}%</span>
-                  </button>
-                )
-              })}
+          {error && <div className="draw-missing">No se pudo cargar el identificador. Recarga la página.</div>}
+          {!error && !templates && <div className="draw-missing">Preparando el identificador...</div>}
+          {templates && !strokes.length && (
+            <div className="draw-missing">Dibuja un carácter, o solo la parte que recuerdas.</div>
+          )}
+
+          {pieces.length > 0 && (
+            <div className="piece-filter">
+              <span>Que contenga</span>
+              {pieces.map((p) => (
+                <button
+                  key={p.glyph}
+                  className={piece?.glyph === p.glyph ? 'active' : ''}
+                  aria-pressed={piece?.glyph === p.glyph}
+                  title={p.meaning || undefined}
+                  onClick={() => setPiece(piece?.glyph === p.glyph ? null : p)}
+                >
+                  {p.glyph}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {rows.length > 0 && (
+            <div className="conn-list" style={{ width: '100%' }}>
+              {rows.map(({ n, glyph, share }) => (
+                <button
+                  className="conn-item"
+                  key={n.glyph}
+                  onClick={() => {
+                    onSelect(n.id)
+                    onClose()
+                  }}
+                >
+                  <span className="g">{glyph}</span>
+                  <span className="info">
+                    <div className="m">
+                      {glyph !== n.glyph && `forma de ${n.glyph} · `}
+                      {n.meaning || KIND_LABEL[n.kind]}
+                    </div>
+                    <div className="r">{[n.onyomi, n.kunyomi, n.pinyin].filter(Boolean).join(' · ')}</div>
+                  </span>
+                  {share >= 0.01 && <span className="role-tag">{Math.round(share * 100)} %</span>}
+                </button>
+              ))}
             </div>
           )}
         </div>

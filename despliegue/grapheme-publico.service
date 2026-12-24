@@ -1,0 +1,27 @@
+# Grapheme público (grapheme.remlam.dev): grafo, búsqueda y dibujo, sin notas ni repasos.
+# Escucha solo en 127.0.0.1:8155; lo publica el túnel de Cloudflare (ver despliegue/README.md).
+[Unit]
+Description=Grapheme: web pública de solo lectura
+
+[Service]
+WorkingDirectory=%h/grapheme/actual/backend
+Environment=GRAPHEME_PUBLIC=1
+ExecStart=%h/grapheme/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8155 --limit-concurrency 100
+Restart=on-failure
+RestartSec=5
+# No escribe en ningún lado y ni siquiera puede ver la base personal.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+InaccessiblePaths=%h/grapheme/datos %h/grapheme/respaldos -%h/.ssh -%h/.gnupg -%h/.config/ntfy -%h/.config/tabularium
+PrivateTmp=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+UMask=0077
+MemoryMax=200M
+
+[Install]
+WantedBy=default.target

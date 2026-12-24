@@ -752,6 +752,10 @@ def resolve_anchor_radical(glyph, mmh_by_glyph, mega_by_glyph, kanjivg_by_glyph,
     return None
 
 
+# El Excel cuenta la forma tradicional; aqui va la que se dibuja y se practica (KanjiVG)
+STROKE_COUNT = {'牙': 4.0, '舛': 6.0}
+
+
 def pct_rank(rank, worst_rank):
     """Percentil 0-100 dentro de SU PROPIO corpus (japones y chino no son
     comparables entre si en una sola escala; cada uno usa su propio rango
@@ -782,8 +786,9 @@ def build():
         })
         if g != target:
             node['variants'].append(g)
-        if rec.get('strokeCount') is not None and node['strokeCount'] is None:
-            node['strokeCount'] = rec['strokeCount']
+        # La fila propia manda sobre la de su variante: 水 tiene 4 trazos aunque ⺡, que se fusiona en el, tenga 3
+        if rec.get('strokeCount') is not None and (g == target or node['strokeCount'] is None):
+            node['strokeCount'] = STROKE_COUNT.get(target, rec['strokeCount'])
         if node['category'] is None:
             node['category'] = DOMAIN_MAP.get(target)
         if rec.get('tier') is not None and node['tier'] is None:
