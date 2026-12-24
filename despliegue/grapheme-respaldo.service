@@ -1,0 +1,7 @@
+[Unit]
+Description=Grapheme: respaldo de notas y repasos
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/grapheme/actual/despliegue/respaldo.py %h/grapheme/datos/notes.db %h/grapheme/respaldos
+UMask=0077

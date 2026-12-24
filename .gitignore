@@ -2,10 +2,11 @@ node_modules/
 dist/
 __pycache__/
 *.pyc
-backend/app/data/notes.db
+backend/app/data/*.db
 .venv/
 *.log
 
 docs/Pictograms.xlsx
 data/sources/
 steps.md
+plan.md

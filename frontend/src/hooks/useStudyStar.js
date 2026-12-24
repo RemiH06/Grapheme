@@ -2,27 +2,27 @@ import { useEffect, useState } from 'react'
 import { addToStudy, fetchStudyState, removeFromStudy } from '../api/client'
 
 /** Estrella de "en mi lista de estudio" para un solo nodo. */
-export function useStudyStar(nodeId, glyph) {
+export function useStudyStar(glyph) {
   const [inStudy, setInStudy] = useState(false)
 
   useEffect(() => {
-    if (!nodeId) return
+    if (!glyph) return
     let cancelled = false
-    fetchStudyState(nodeId).then((s) => {
+    fetchStudyState(glyph).then((s) => {
       if (!cancelled) setInStudy(!!s && s.in_study !== false)
     })
     return () => {
       cancelled = true
     }
-  }, [nodeId])
+  }, [glyph])
 
   async function toggle() {
     if (inStudy) {
       setInStudy(false)
-      await removeFromStudy(nodeId)
+      await removeFromStudy(glyph)
     } else {
       setInStudy(true)
-      await addToStudy(nodeId, glyph)
+      await addToStudy(glyph)
     }
   }
 

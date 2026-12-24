@@ -143,13 +143,13 @@ export default function App() {
       <NotesVault
         open={vaultOpen}
         onClose={() => setVaultOpen(false)}
-        nodesById={graph.nodesById}
+        nodesByGlyph={graph.nodesByGlyph}
         onSelect={(id) => selectAndCenter(id, { center: true })}
       />
       <StudyMode
         open={studyOpen}
         onClose={closeStudy}
-        nodesById={graph.nodesById}
+        nodesByGlyph={graph.nodesByGlyph}
         langFilter={filters.lang}
       />
       <DrawFinder

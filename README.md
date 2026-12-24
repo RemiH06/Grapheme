@@ -1,4 +1,4 @@
-[![Made with Python](https://forthebadge.com/images/badges/made-with-python.svg)](https://github.com/RemiH06/Grapheme)
+[![Made with Python](https://raw.githubusercontent.com/RemiH06/ReadMyWidgets/main/badges/made-with-python.svg)](https://github.com/RemiH06/Grapheme)
 [![React](https://img.shields.io/badge/-React-61DAFB?style=for-the-badge&logo=react&logoColor=white)](https://github.com/RemiH06/Grapheme)
 
 ```ascii
@@ -17,7 +17,7 @@
 
 ### General Description
 
-**Grapheme** conecta los 243 radicales kanji/hanzi con el catálogo
+**Grapheme** conecta los 240 radicales kanji/hanzi con el catálogo
 completo de kanji jōyō (2136) y hanzi HSK 3.0 (3000) en un solo grafo,
 para estudiar japonés (JLPT) y chino (HSK) viendo qué componentes
 comparten los caracteres entre sí. Nace de una clasificación de
@@ -62,10 +62,14 @@ canvas + d3-force en React.
    ```
 4. Abrir `http://localhost:5190`.
 
+Para usar la herramienta de curación (`/?curate=radicals`), levanta el
+backend con `GRAPHEME_ADMIN=1`. Para hospedarlo en un servidor propio,
+ver `despliegue/README.md`.
+
 ## Features
 
-- Grafo interactivo (canvas + d3-force) de 242 radicales, 3668
-  caracteres y ~8444 aristas dirigidas.
+- Grafo interactivo (canvas + d3-force) de 240 radicales, 3668
+  caracteres y ~9080 aristas dirigidas.
 - Distingue conexiones semánticas de fonéticas (línea sólida vs.
   punteada) con flecha componente → contenedor al seleccionar un nodo.
 - Filtro por idioma (japonés / chino / ambos) y por nivel (JLPT N5-N3
@@ -101,7 +105,7 @@ canvas + d3-force en React.
 - Recuperar el sistema de nivel/mnemónico del Excel original (ver
   `steps.md`): existía una progresión de aprendizaje pensada a mano
   que se perdió al conectar el catálogo externo.
-- Revisar uno por uno los 6 caracteres y 25 componentes "extra" que
+- Revisar uno por uno los 25 componentes "extra" que
   quedaron sin dominio semántico resoluble, para cerrar ese residuo a
   cero (ver `docs/METODOLOGIA.md` secciones 9-10 y `steps.md`).
 

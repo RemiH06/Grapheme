@@ -384,8 +384,15 @@ mostrar un valor inventado. Los 6 que quedan son puros radicales
 ausentes de los 242 (匸 para 匹/匿, 己 para 巻, 网) o casos sin ningún
 componente real en ninguna fuente (刁): cerrarlos a cero significaría
 agregar radicales nuevos a `DOMAIN_MAP` a mano, una decisión de
-clasificación (ver el pendiente de la tabla de justificación en
-`steps.md`), no un bug que arreglar con más código.
+clasificación, no un bug que arreglar con más código.
+
+Esa decisión ya se tomó, carácter por carácter, en `CHARACTER_DOMAIN`
+(`build_dataset.py`), que solo se consulta cuando no hay ancla. Cada uno
+usa el dominio del radical equivalente que sí está clasificado: 刁
+(radical Kangxi 18, 刀), 匹 y 匿 (匸, gemelo de 匚) y 网 (la forma
+completa de ⺲) son Objetos; 己 ("uno mismo", como 自) y 巻 (radical 己,
+igual que su forma china 卷) son Personas. Los caracteres sin dominio
+quedan en 0; el residuo restante son solo componentes extra.
 
 Este residuo bajó de ~70 (1.9%) a 20 en una segunda pasada: revisando
 uno por uno por qué fallaban, la mayoría (50 de 70) resultó ser el

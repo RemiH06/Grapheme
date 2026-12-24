@@ -264,7 +264,7 @@ MERGE_INTO = {
     '扌': '手', '氵': '水', '亻': '人', '忄': '心', '犭': '犬',
     '礻': '示', '衤': '衣', '钅': '金', '釒': '金',
     '艹': '⺾', '⺮': '竹', '罒': '⺲', '灬': '火',
-    '辶': '⻌', '⺼': '肉', '爫': '爪',
+    '辶': '⻌', '⺼': '肉', '爫': '爪', '⺤': '爪',
     '丨': '｜', '丿': 'ノ', '乚': '乙', '乛': '乙', '⺄': '乙', '彐': '彑',
     # Variantes caligraficas de 乙 en el bloque de extension CJK-B,
     # confirmadas una por una en Wiktionary ("Kangxi radical 5, 乙+0"):
@@ -353,6 +353,9 @@ MERGE_INTO = {
     # siempre, radical de indexacion en su forma tradicional/simplificada
     # que no esta en el catalogo de 242 en vez de la shinjitai que si.
     '黑': '黒', '卤': '鹵',
+    # La corona de 巻 (KanjiVG la registra como 𠔉) es la misma pieza que
+    # corona 券/拳/卷: sin esto 巻 era el unico de la familia sin 龹.
+    '𠔉': '龹',
 }
 
 # `variants` (mostrado en el panel como "tambien se escribe") solo se
@@ -683,6 +686,19 @@ DOMAIN_MAP = {
 }
 
 
+# Caracteres cuyo radical de indexacion no esta entre los canonicos, asi
+# que resolve_anchor_radical() no les encuentra dominio. Asignados a mano
+# con el dominio del radical equivalente que si esta clasificado; solo se
+# usan cuando no hay ancla (ver docs/METODOLOGIA.md seccion 9.2).
+CHARACTER_DOMAIN = {
+    '刁': 'Objects',  # radical Kangxi 18, 刀
+    '匹': 'Objects', '匿': 'Objects',  # radical 匸, gemelo de 匚
+    '网': 'Objects',  # la forma completa de ⺲ (red)
+    '己': 'People',  # "uno mismo", igual que 自
+    '巻': 'People',  # radical 己; coincide con su forma china 卷
+}
+
+
 MAX_ANCHOR_DEPTH = 4
 
 
@@ -871,7 +887,7 @@ def build():
             'onyomi': onyomi, 'kunyomi': kunyomi, 'pinyin': pinyin, 'meaning': meaning,
             'jlpt': jlpt, 'hsk': zh_level, 'langs': langs,
             'freqJa': freq_ja, 'freqZh': freq_zh,
-            'category': DOMAIN_MAP.get(anchor) if anchor else None,
+            'category': DOMAIN_MAP.get(anchor) if anchor else CHARACTER_DOMAIN.get(glyph),
         }
         characters_final.append(data)
         compound_id_by_glyph[glyph] = cid
@@ -932,10 +948,12 @@ def build():
                 'pos': 'component', 'role': 'sem',
             })
 
+    manual_components = load_manual_radical_components()
     for glyph in compound_order:
+        if glyph in manual_components:
+            continue  # sus aristas curadas se agregan abajo; no duplicar con lo automatico
         add_edges_for(glyph, compound_id_by_glyph[glyph])
 
-    manual_components = load_manual_radical_components()
     for glyph, radical_id in radical_id_by_glyph.items():
         if glyph in manual_components:
             # Curado a mano: reemplaza la regla automatica (incluido
@@ -1023,6 +1041,8 @@ def build():
         if glyph in seen_extras:
             continue
         seen_extras.add(glyph)
+        if glyph in manual_components:
+            continue  # ya se agregaron sus aristas a mano arriba; no duplicar con lo automatico
         if is_pictographic(glyph, mmh_by_glyph):
             continue  # mismo criterio que para radicales: sin componentes reales
         owner_id = extra_nodes[glyph]['id']

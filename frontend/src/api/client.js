@@ -18,22 +18,23 @@ export function fetchAllNotes() {
   return req('/notes')
 }
 
-export function fetchNote(id) {
-  return req(`/notes/${encodeURIComponent(id)}`)
+// Notas y estudio se guardan por glifo: los ids de nodo cambian al regenerar el grafo.
+export function fetchNote(glyph) {
+  return req(`/notes/${encodeURIComponent(glyph)}`)
 }
 
-export function saveNote(id, text, glyph) {
-  return req(`/notes/${encodeURIComponent(id)}`, {
+export function saveNote(glyph, text) {
+  return req(`/notes/${encodeURIComponent(glyph)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, glyph }),
+    body: JSON.stringify({ text }),
   })
 }
 
 // ---- lista de estudio + repeticion espaciada ----
 
-export function fetchStudyState(id) {
-  return req(`/study/${encodeURIComponent(id)}`)
+export function fetchStudyState(glyph) {
+  return req(`/study/${encodeURIComponent(glyph)}`)
 }
 
 export function fetchDueCards() {
@@ -44,31 +45,27 @@ export function fetchStudyList() {
   return req('/study/list')
 }
 
-export function addToStudy(id, glyph) {
-  return req(`/study/${encodeURIComponent(id)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ glyph }),
-  })
+export function addToStudy(glyph) {
+  return req(`/study/${encodeURIComponent(glyph)}`, { method: 'POST' })
 }
 
-export function addManyToStudy(items) {
+export function addManyToStudy(glyphs) {
   return req('/study/add-many', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ items }),
+    body: JSON.stringify({ glyphs }),
   })
 }
 
-export function removeFromStudy(id) {
-  return req(`/study/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export function removeFromStudy(glyph) {
+  return req(`/study/${encodeURIComponent(glyph)}`, { method: 'DELETE' })
 }
 
-export function reviewCard(id, grade, glyph) {
-  return req(`/study/${encodeURIComponent(id)}/review`, {
+export function reviewCard(glyph, grade) {
+  return req(`/study/${encodeURIComponent(glyph)}/review`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ grade, glyph }),
+    body: JSON.stringify({ grade }),
   })
 }
 

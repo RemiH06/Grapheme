@@ -23,7 +23,7 @@ const GRADES = [
 
 const MODE_KEY = 'grapheme.study.mode'
 
-export default function StudyMode({ open, onClose, nodesById, langFilter }) {
+export default function StudyMode({ open, onClose, nodesByGlyph, langFilter }) {
   const [queue, setQueue] = useState(null) // null = cargando
   const [index, setIndex] = useState(0)
   const [revealed, setRevealed] = useState(false)
@@ -50,7 +50,7 @@ export default function StudyMode({ open, onClose, nodesById, langFilter }) {
     setDrawResult(null)
     fetchDueCards()
       .then((due) => {
-        const nodes = due.map((d) => nodesById.get(d.id)).filter(Boolean)
+        const nodes = due.map((d) => nodesByGlyph.get(d.glyph)).filter(Boolean)
         // barajar para no repasar siempre en el mismo orden
         for (let i = nodes.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1))
@@ -59,7 +59,7 @@ export default function StudyMode({ open, onClose, nodesById, langFilter }) {
         setQueue(nodes)
       })
       .catch(() => setQueue([]))
-  }, [open, nodesById])
+  }, [open, nodesByGlyph])
 
   if (!open) return null
 
@@ -94,7 +94,7 @@ export default function StudyMode({ open, onClose, nodesById, langFilter }) {
   async function grade(g) {
     if (!node) return
     try {
-      await reviewCard(node.id, g, node.glyph)
+      await reviewCard(node.glyph, g)
     } catch {
       // si falla el guardado seguimos la sesion igual, no vale la pena
       // interrumpir el repaso por un error de red pasajero

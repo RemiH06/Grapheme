@@ -4,7 +4,7 @@ import { fetchNote, saveNote } from '../api/client'
 const SAVE_DELAY = 650
 
 /** Nota personal de un nodo: carga al seleccionar, guarda con debounce. */
-export function useNotes(nodeId, glyph) {
+export function useNotes(glyph) {
   const [text, setText] = useState('')
   const [status, setStatus] = useState('')
   const timer = useRef(null)
@@ -12,16 +12,16 @@ export function useNotes(nodeId, glyph) {
   useEffect(() => {
     setText('')
     setStatus('')
-    if (!nodeId) return
+    if (!glyph) return
     let cancelled = false
-    fetchNote(nodeId).then((note) => {
+    fetchNote(glyph).then((note) => {
       if (!cancelled) setText(note.text || '')
     })
     return () => {
       cancelled = true
       clearTimeout(timer.current)
     }
-  }, [nodeId])
+  }, [glyph])
 
   function onChange(value) {
     setText(value)
@@ -29,7 +29,7 @@ export function useNotes(nodeId, glyph) {
     clearTimeout(timer.current)
     timer.current = setTimeout(async () => {
       try {
-        await saveNote(nodeId, value, glyph)
+        await saveNote(glyph, value)
         setStatus(value ? 'Guardado' : 'Nota borrada')
       } catch {
         setStatus('No se pudo guardar')

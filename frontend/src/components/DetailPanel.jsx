@@ -37,8 +37,8 @@ function matchesLangFilter(n, langFilter) {
 }
 
 export default function DetailPanel({ node, nodesById, adjacency, onClose, onSelect, onStudyChange, langFilter }) {
-  const notes = useNotes(node?.id, node?.glyph)
-  const star = useStudyStar(node?.id, node?.glyph)
+  const notes = useNotes(node?.glyph)
+  const star = useStudyStar(node?.glyph)
   if (!node) return <div className="panel" />
 
   async function toggleStar() {
@@ -199,7 +199,7 @@ function AddAllButton({ conns, nodesById, onDone }) {
       className="add-all-btn"
       onClick={async () => {
         setDone(true)
-        await addManyToStudy(items.map((n) => ({ id: n.id, glyph: n.glyph })))
+        await addManyToStudy(items.map((n) => n.glyph))
         onDone?.()
       }}
     >

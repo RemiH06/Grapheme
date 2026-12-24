@@ -80,5 +80,8 @@ export function buildGraph(raw) {
   }
   for (const n of nodesById.values()) n.degree = adjacency.get(n.id).length
 
-  return { nodesById, edges, adjacency }
+  // Los glifos son unicos entre las tres colecciones; notas y estudio usan esta clave.
+  const nodesByGlyph = new Map(Array.from(nodesById.values(), (n) => [n.glyph, n]))
+
+  return { nodesById, nodesByGlyph, edges, adjacency }
 }

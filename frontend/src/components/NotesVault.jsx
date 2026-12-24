@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { fetchAllNotes } from '../api/client'
 import { BookmarkIcon, CloseIcon } from './icons'
 
-export default function NotesVault({ open, onClose, nodesById, onSelect }) {
+export default function NotesVault({ open, onClose, nodesByGlyph, onSelect }) {
   const [rows, setRows] = useState(null)
 
   useEffect(() => {
@@ -35,11 +35,11 @@ export default function NotesVault({ open, onClose, nodesById, onSelect }) {
           )}
           {rows !== null &&
             rows.map((row) => {
-              const n = nodesById.get(row.id)
+              const n = nodesByGlyph.get(row.glyph)
               if (!n) return null
               return (
                 <button
-                  key={row.id}
+                  key={row.glyph}
                   className="conn-item"
                   style={{ width: '100%' }}
                   onClick={() => {
