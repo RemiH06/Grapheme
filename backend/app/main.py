@@ -22,14 +22,14 @@ Docs interactivas (con GRAPHEME_ADMIN=1): http://localhost:8055/docs
 """
 import json
 import os
-from datetime import datetime, timezone
+from datetime import date
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import db
 
@@ -185,12 +185,12 @@ def notes_get(glyph: str):
 
 @personal.put("/notes/{glyph}")
 def notes_put(glyph: str, body: NoteIn):
-    updated_at = datetime.now(timezone.utc).isoformat()
-    return db.upsert_note(glyph, body.text, updated_at)
+    return db.upsert_note(glyph, body.text)
 
 
 # ---------------------------------------------------------------------------
-# Lista de estudio + repeticion espaciada
+# Lista de estudio + repeticion espaciada. `today` es la fecha del
+# navegador: la de la Pi puede ser otra si se estudia desde otro huso.
 # ---------------------------------------------------------------------------
 class StudyAddManyIn(BaseModel):
     glyphs: list[str]
@@ -207,9 +207,9 @@ def study_list():
 
 
 @personal.get("/study/due")
-def study_due():
+def study_due(today: date | None = None):
     """Los que ya tocan repasar hoy (next_review <= hoy)."""
-    return db.list_due()
+    return db.list_due(today)
 
 
 @personal.get("/study/{glyph}")
@@ -219,17 +219,17 @@ def study_get(glyph: str):
 
 
 @personal.post("/study/add-many")
-def study_add_many(body: StudyAddManyIn):
+def study_add_many(body: StudyAddManyIn, today: date | None = None):
     # declarada ANTES de /study/{glyph}: FastAPI matchea rutas en orden
     # de declaracion, asi que si esto fuera despues, "add-many" se leeria
     # como un glifo y nunca llegaria aqui.
-    db.add_many_to_study(body.glyphs)
+    db.add_many_to_study(body.glyphs, today)
     return {"added": len(body.glyphs)}
 
 
 @personal.post("/study/{glyph}")
-def study_add(glyph: str):
-    db.add_to_study(glyph)
+def study_add(glyph: str, today: date | None = None):
+    db.add_many_to_study([glyph], today)
     return db.get_srs(glyph)
 
 
@@ -240,10 +240,40 @@ def study_remove(glyph: str):
 
 
 @personal.post("/study/{glyph}/review")
-def study_review(glyph: str, body: ReviewIn):
+def study_review(glyph: str, body: ReviewIn, today: date | None = None):
     if body.grade not in (0, 1, 2, 3):
         raise HTTPException(status_code=422, detail="grade debe ser 0, 1, 2 o 3")
-    return db.record_review(glyph, body.grade)
+    return db.record_review(glyph, body.grade, today)
+
+
+class SyncNote(BaseModel):
+    glyph: str = Field(min_length=1, max_length=8)
+    text: str
+    changed_at: int = Field(ge=0)
+
+
+class SyncCard(BaseModel):
+    glyph: str = Field(min_length=1, max_length=8)
+    ease: float = Field(ge=db.MIN_EASE, allow_inf_nan=False)
+    interval_days: float = Field(ge=0, allow_inf_nan=False)
+    reps: int = Field(ge=0)
+    next_review: date
+    last_reviewed: date | None
+    added_at: date
+    deleted: bool
+    changed_at: int = Field(ge=0)
+
+
+class SyncIn(BaseModel):
+    notes: list[SyncNote]
+    srs: list[SyncCard]
+
+
+@personal.post("/sync")
+def sync(body: SyncIn):
+    """La app manda todas sus notas y repasos, y recibe como quedaron."""
+    data = body.model_dump(mode="json")  # fechas como texto, igual que en la base
+    return db.sync(data["notes"], data["srs"])
 
 
 # ---------------------------------------------------------------------------

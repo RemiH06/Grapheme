@@ -8,6 +8,7 @@ export function useNotes(glyph) {
   const [text, setText] = useState('')
   const [status, setStatus] = useState('')
   const timer = useRef(null)
+  const pending = useRef(null) // guardado que aún espera
 
   useEffect(() => {
     setText('')
@@ -20,6 +21,7 @@ export function useNotes(glyph) {
     return () => {
       cancelled = true
       clearTimeout(timer.current)
+      pending.current?.() // salir de la ficha no pierde lo último escrito
     }
   }, [glyph])
 
@@ -27,14 +29,16 @@ export function useNotes(glyph) {
     setText(value)
     setStatus('Escribiendo...')
     clearTimeout(timer.current)
-    timer.current = setTimeout(async () => {
+    pending.current = async () => {
+      pending.current = null
       try {
         await saveNote(glyph, value)
         setStatus(value ? 'Guardado' : 'Nota borrada')
       } catch {
         setStatus('No se pudo guardar')
       }
-    }, SAVE_DELAY)
+    }
+    timer.current = setTimeout(() => pending.current?.(), SAVE_DELAY)
   }
 
   return { text, status, onChange }

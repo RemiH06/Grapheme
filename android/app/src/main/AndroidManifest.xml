@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Solo para sincronizar con el servidor que ponga quien la usa (Sync.kt) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Sin esto Android oculta el motor de voz a la app -->
     <queries>
         <intent>

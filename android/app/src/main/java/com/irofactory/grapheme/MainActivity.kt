@@ -61,10 +61,23 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onStart() {
+        super.onStart()
+        Syncer.get(this).start()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        Syncer.get(this).start()
+    }
 }
 
 private const val ABOUT = "about"
 private const val DRAW = "draw"
+private const val STUDY = "study"
+private const val NOTES = "notes"
+private const val SYNC = "sync"
 
 @Composable
 private fun App() {
@@ -79,6 +92,10 @@ private fun App() {
     var lang by remember {
         mutableStateOf(Lang.entries.firstOrNull { it.name == prefs.getString("lang", null) } ?: Lang.ALL)
     }
+
+    var typing by remember { mutableStateOf(prefs.getBoolean("typing", false)) }
+    val store = remember { Store.get(context) }
+    val syncer = remember { Syncer.get(context) }
 
     // Pila de pantallas por glifo: la vacía es la búsqueda
     var stack by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -96,8 +113,24 @@ private fun App() {
         when {
             top == ABOUT -> AboutScreen(onBack = ::back)
             top == DRAW -> DrawScreen(lib.graph, lang, onBack = ::back, onOpen = { stack = stack + it.glyph })
+            top == STUDY -> StudyScreen(
+                graph = lib.graph,
+                store = store,
+                lang = lang,
+                typing = typing,
+                onTyping = {
+                    typing = it
+                    prefs.edit().putBoolean("typing", it).apply()
+                },
+                onBack = ::back,
+                onSpeak = { speaker.speak(it.glyph, it.localeTag(lang)) },
+                onFinished = syncer::start,
+            )
+            top == NOTES -> NotesScreen(lib.graph, store, lang, onBack = ::back, onOpen = { stack = stack + it.glyph })
+            top == SYNC -> SyncScreen(syncer, onBack = ::back)
             node != null -> DetailScreen(
                 graph = lib.graph,
+                store = store,
                 node = node,
                 lang = lang,
                 onBack = ::back,
@@ -114,7 +147,15 @@ private fun App() {
                 onOpen = { stack = listOf(it.glyph) },
                 onDraw = { stack = listOf(DRAW) },
                 onAbout = { stack = listOf(ABOUT) },
-            )
+            ) {
+                HomeActions(
+                    store,
+                    syncer,
+                    onStudy = { stack = listOf(STUDY) },
+                    onNotes = { stack = listOf(NOTES) },
+                    onSync = { stack = listOf(SYNC) },
+                )
+            }
         }
     }
 }

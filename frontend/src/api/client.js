@@ -44,12 +44,18 @@ export function saveNote(glyph, text) {
 
 // ---- lista de estudio + repeticion espaciada ----
 
+// La fecha de este dispositivo: la Pi puede estar en otro huso horario.
+function today() {
+  const d = new Date()
+  return `today=${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 export function fetchStudyState(glyph) {
   return req(`/study/${encodeURIComponent(glyph)}`)
 }
 
 export function fetchDueCards() {
-  return req('/study/due')
+  return req(`/study/due?${today()}`)
 }
 
 export function fetchStudyList() {
@@ -57,11 +63,11 @@ export function fetchStudyList() {
 }
 
 export function addToStudy(glyph) {
-  return req(`/study/${encodeURIComponent(glyph)}`, { method: 'POST' })
+  return req(`/study/${encodeURIComponent(glyph)}?${today()}`, { method: 'POST' })
 }
 
 export function addManyToStudy(glyphs) {
-  return req('/study/add-many', {
+  return req(`/study/add-many?${today()}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ glyphs }),
@@ -73,7 +79,7 @@ export function removeFromStudy(glyph) {
 }
 
 export function reviewCard(glyph, grade) {
-  return req(`/study/${encodeURIComponent(glyph)}/review`, {
+  return req(`/study/${encodeURIComponent(glyph)}/review?${today()}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ grade }),

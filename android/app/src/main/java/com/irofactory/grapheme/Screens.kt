@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Seal = RoundedCornerShape(10.dp)
+internal val Seal = RoundedCornerShape(10.dp)
 
 @Composable
 fun SearchScreen(
@@ -71,6 +71,7 @@ fun SearchScreen(
     onOpen: (Node) -> Unit,
     onDraw: () -> Unit,
     onAbout: () -> Unit,
+    actions: @Composable () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val hits = remember(query, library) { library.index.search(query) }
@@ -102,7 +103,7 @@ fun SearchScreen(
             }
         }
         when {
-            query.isBlank() -> RadicalIndex(library.graph, lang, onOpen)
+            query.isBlank() -> RadicalIndex(library.graph, lang, onOpen, actions)
             hits.isEmpty() -> Text(
                 "Nada coincide con «${query.trim()}». Los significados están en inglés.",
                 Modifier.padding(16.dp),
@@ -117,13 +118,14 @@ fun SearchScreen(
 
 /** Sin búsqueda se ve el índice de radicales por trazos, como al abrir un diccionario de papel. */
 @Composable
-private fun RadicalIndex(graph: Graph, lang: Lang, onOpen: (Node) -> Unit) {
+private fun RadicalIndex(graph: Graph, lang: Lang, onOpen: (Node) -> Unit, actions: @Composable () -> Unit) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(52.dp),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        item(key = "actions", span = { GridItemSpan(maxLineSpan) }) { actions() }
         graph.radicalsByStrokes.forEach { (strokes, radicals) ->
             item(key = strokes, span = { GridItemSpan(maxLineSpan) }) {
                 SectionTitle(if (strokes == 1) "1 trazo" else "$strokes trazos")
@@ -140,18 +142,34 @@ private fun RadicalIndex(graph: Graph, lang: Lang, onOpen: (Node) -> Unit) {
 }
 
 @Composable
-fun DetailScreen(graph: Graph, node: Node, lang: Lang, onBack: () -> Unit, onOpen: (Node) -> Unit, onSpeak: () -> Unit) {
+fun DetailScreen(
+    graph: Graph,
+    store: Store,
+    node: Node,
+    lang: Lang,
+    onBack: () -> Unit,
+    onOpen: (Node) -> Unit,
+    onSpeak: () -> Unit,
+) {
     val components = remember(node, lang) { graph.componentsOf(node, lang) }
     val usedIn = remember(node, lang) { graph.usedIn(node, lang) }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             IconAction(R.drawable.ic_back, "Volver", onBack)
-            if (node.hasReading) IconAction(R.drawable.ic_sound, "Leer en voz alta", onSpeak)
+            Row {
+                if (node.hasReading) IconAction(R.drawable.ic_sound, "Leer en voz alta", onSpeak)
+                val studying = store.inStudy(node.glyph)
+                IconAction(
+                    if (studying) R.drawable.ic_star_on else R.drawable.ic_star,
+                    if (studying) "Quitar del repaso" else "Agregar al repaso",
+                ) { store.setInStudy(node.glyph, !studying) }
+            }
         }
         LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
             item { Header(node, lang) }
             item { Facts(node, lang) }
+            item { NoteEditor(store, node) }
             links("Se compone de", components, lang, onOpen)
             if (usedIn.isEmpty()) {
                 item { SectionTitle("Nada más lo usa como pieza", Modifier.padding(horizontal = 16.dp)) }
@@ -230,7 +248,7 @@ private fun kindLine(n: Node): String = when (n.kind) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Facts(node: Node, lang: Lang) {
+internal fun Facts(node: Node, lang: Lang) {
     val showJa = lang != Lang.ZH
     val showZh = lang != Lang.JA
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -325,7 +343,7 @@ internal fun NodeRow(node: Node, lang: Lang, note: String?, onOpen: (Node) -> Un
 }
 
 @Composable
-private fun Glyph(
+internal fun Glyph(
     node: Node,
     lang: Lang,
     size: TextUnit,
@@ -379,7 +397,7 @@ fun AboutScreen(onBack: () -> Unit) {
         Box(Modifier.padding(4.dp)) { IconAction(R.drawable.ic_back, "Volver", onBack) }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
             Text("Grapheme", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-            Text("Hecho por RemLam. Código bajo AGPL-3.0. Funciona sin conexión y no envía datos.")
+            Text("Hecho por RemLam. Código bajo AGPL-3.0. Funciona sin conexión. Solo se conecta a tu propio servidor, y solo si pones su dirección en Sincronizar.")
             SectionTitle("De dónde salen los datos")
             SOURCES.forEach { s ->
                 Column(

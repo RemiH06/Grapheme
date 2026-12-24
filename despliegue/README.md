@@ -53,6 +53,12 @@ Para cortar el acceso: `systemctl --user disable --now grapheme-publico`.
 El siguiente despliegue la vuelve a prender; para quitarla de verdad,
 borra también la ruta del túnel.
 
+## Sincronizar la app de Android
+
+En la app, en "Sincronizar", se escribe la dirección de la versión
+personal (`https://HOST.TAILNET.ts.net:8055`), con Tailscale activo en el
+teléfono. La pública no sirve para esto: no tiene notas ni repasos.
+
 ## Copia en otra máquina
 
 `respaldo-local.ps1` baja el respaldo más nuevo a
