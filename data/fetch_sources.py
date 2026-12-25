@@ -16,7 +16,7 @@ Fuentes:
   - dictionary.txt (Make Me a Hanzi): descomposicion IDS + etimologia
     (marca componente semantico/fonetico) para ~9500 caracteres. Fuente
     principal de descomposicion.
-    https://github.com/skishore/makemeahanzi (MIT)
+    https://github.com/skishore/makemeahanzi (LGPL-3.0 o posterior)
   - kanjivg.xml (KanjiVG): descomposicion posicional real (izquierda/
     derecha/arriba/abajo/etc.) especifica de Japon, para ~6700 kanji
     incluyendo formas shinjitai que las fuentes de origen chino no
@@ -30,7 +30,7 @@ Fuentes:
     飞 vs 飛); graphics.txt si, porque es un dataset chino. Usado por
     data/build_strokes.py como respaldo cuando KanjiVG no tiene el
     caracter.
-    https://github.com/skishore/makemeahanzi (MIT)
+    https://github.com/skishore/makemeahanzi (Arphic Public License)
 """
 import gzip
 import urllib.request
