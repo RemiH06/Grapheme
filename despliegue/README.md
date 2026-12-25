@@ -86,3 +86,6 @@ cp ~/grapheme/datos/notes.db ~/grapheme/datos/notes.antes-de-restaurar.db
 cp ~/grapheme/respaldos/notes-FECHA.db ~/grapheme/datos/notes.db
 systemctl --user start grapheme
 ```
+
+Si un teléfono tiene cambios más recientes que el respaldo, los vuelve a
+subir al sincronizar: gana lo último que se cambió.

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Genera backend/app/data/graph_data.json: 243 radicales (Pictograms.xlsx)
+Genera backend/app/data/graph_data.json: los radicales (Pictograms.xlsx)
 mas el catalogo COMPLETO de kanji joyo + hanzi HSK 3.0, cada uno
 conectado a sus radicales/componentes.
 
@@ -19,7 +19,7 @@ Fuentes (ver data/fetch_sources.py para las URLs y licencias):
 
 Uso:
     cd data
-    python fetch_sources.py   # una sola vez, cachea los 4 archivos
+    python fetch_sources.py   # una sola vez, cachea las fuentes
     python build_dataset.py
 
 Vuelve a correr build_dataset.py cada vez que se edite este archivo o

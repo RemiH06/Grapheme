@@ -5,13 +5,20 @@ para recordar por qué un campo dice lo que dice. Cubre el pipeline
 completo: `docs/Pictograms.xlsx` → `data/fetch_sources.py` →
 `data/build_dataset.py` → `backend/app/data/graph_data.json`, más el
 pipeline paralelo de trazos: `data/build_strokes.py` →
-`backend/app/data/strokes.json` (sección 8).
+`backend/app/data/strokes.json` (sección 8), y el del identificador a
+mano: `data/build_recognizer.py` → `backend/app/data/recognizer.json`
+(sección 8.1).
+
+**Cifras actuales (2026-12-24):** 240 radicales, 3668 caracteres, 323
+componentes extra y 9080 aristas. Las secciones que cuentan cómo se llegó
+a algo conservan los números de ese momento, por eso a veces dicen 242 o
+243 radicales.
 
 ## 1. Qué viene de `Pictograms.xlsx` (tuyo) vs. de fuentes externas
 
 | Campo | Origen | Dónde en el código |
 |---|---|---|
-| Los 243 radicales (glifo, variantes) | Excel, hoja "Kanji", tabla "Approach" | `parse_excel()` + `MERGE_INTO` |
+| Los radicales (glifo, variantes): 243 en el Excel, 240 tras fusionar | Excel, hoja "Kanji", tabla "Approach" | `parse_excel()` + `MERGE_INTO` |
 | Conteo de trazos por radical | Excel (columna Type/Class) | `parse_excel()` |
 | Dominio semántico (Personas/Cuerpo/Naturaleza...) | **Ya no viene del Excel** (ver sección 9), reclasificado a mano por significado real | `DOMAIN_MAP` en `build_dataset.py` |
 | Significado en inglés de cada radical | **Escrito a mano por Claude**, la columna del Excel estaba vacía salvo 一 | `RADICAL_MEANING` |
@@ -170,31 +177,20 @@ corpus: no un número inventado, y japonés/chino no son comparables
   HSK, para que el percentil signifique "qué tan común en chino en
   general", no solo "qué tan común dentro de HSK".
 
-## 7. Límites conocidos (ver también `steps.md`)
+## 7. Límites conocidos
 
 - **Caracteres sin ninguna arista de entrada: 0.** El hueco de ~194
   kanji jōyō en forma *shinjitai* (図, 対, 労, 営, 実...) que las
   fuentes chinas no cubrían quedó resuelto al agregar KanjiVG como
   tercer nivel de respaldo en `components_of()` (sección 3).
 - **Radicales totalmente aislados (ni una arista, entrante ni
-  saliente): 5** (de 242): todos verificados como correctos, no como
-  huecos, y sin ningún dato en ninguna de las cuatro fuentes que
-  permita conectarlos a nada:
-  - マ, ユ: marcadores mnemotécnicos propios (no son radicales Unicode
-    reales, no hay fuente externa que pueda cubrirlos).
-  - ヨ: variante rara de "hocico de cerdo", sin uso como componente en
-    el catálogo actual.
-  - 鹵, 黽: radicales Kangxi legítimos pero tan raros que mega_hanzi ni
-    siquiera trae una fila propia para ellos (ver sección 4.1). A
-    diferencia de 韭/鼎/鼠/龠, que sí tienen una arista de ejemplo hacia
-    un compuesto real fuera de catálogo.
-  - 齊 dejó de estar aislado: se fusionó con su forma simplificada 齐
-    (sección 2), que sí es HSK 3 y aparece en 济/剂/挤.
+  saliente): 0.** Llegaron a ser 5 (マ, ユ, ヨ, 鹵, 黽), que ninguna
+  fuente conectaba con nada; la curación manual (sección 11) les dio sus
+  componentes.
 - **Nodos sin dominio semántico: 0.** Los últimos 26 componentes "extra"
   se asignaron a mano (sección 10.4).
-- **Tier / nombres de nivel del Excel**: parseados parcialmente,
-  no conectados a la UI (ver sección 1).
-- **La marca "remove" (鬥)** del Excel original nunca se resolvió:
+- **Niveles del Excel**: fuera de la app a propósito (ver sección 1).
+- **La marca "remove" (鬥)** del Excel original se ignora: 鬥
   sigue en la lista de radicales sin cambios, por instrucción explícita
   (no se elimina ningún radical del mapeo aunque el Excel lo marcara
   para quitar).
@@ -365,9 +361,9 @@ revisó primero a nivel de conteo de radicales por dominio, y después a
 nivel de conteo de CARACTERES por dominio (no solo radicales), porque
 un dominio con pocos radicales pero que son componentes muy usados
 (ej. 水, agua) puede terminar representando a cientos de caracteres:
-la distribución final por caracteres fue Naturaleza 868, Cuerpo 778,
-Objetos 595, Personas 431, Lugares 261, Abstracto 240, Comida 149,
-Animales 148, Acciones 138.
+la distribución actual por caracteres es Naturaleza 868, Cuerpo 797,
+Objetos 600, Personas 436, Lugares 276, Abstracto 252, Animales 157,
+Comida 148, Acciones 134.
 
 Cada carácter compuesto hereda su dominio del radical que
 **dictionary-wise** lo indexa, no del primer componente que aparezca
@@ -600,8 +596,8 @@ japonesas que dependían 100% de KanjiVG), y se resolvieron solos al
 recuperar su componente semántico real. El residuo final de caracteres
 bajó de 12 a **6**.
 
-Conteo final del catálogo después de las tres secciones (9, 10.1,
-10.2, 10.3): 242 radicales, 3668 caracteres, 326 extras, ~8444
+Conteo del catálogo al cerrar esas secciones (9, 10.1, 10.2, 10.3),
+antes de la curación manual: 242 radicales, 3668 caracteres, 326 extras, ~8444
 aristas.
 
 ### 10.4 Los últimos 26 extras, asignados a mano

@@ -4,13 +4,10 @@
 // de indexacion real (el mismo que usan los diccionarios de papel), no
 // de un clustering automatico -- se probo agrupar caracteres por
 // co-ocurrencia (Louvain) y salio disparejo y dificil de nombrar.
-// Clave virtual para lo que no tiene dominio real: el residuo de ~70
-// caracteres sin radical indexador resoluble, y los ~319 componentes
-// "extra" (foneticos, fuera de la lista de 242 radicales). Antes estos
-// nodos no tenian ninguna categoria y por eso quedaban siempre visibles
-// sin importar que dominios estuvieran activos en la leyenda, actuando
-// como puente gratis para cualquier radical apagado que los tocara. Se
-// vuelven un dominio togglable mas, sin trato especial.
+// Clave virtual para un nodo sin dominio. Hoy no hay ninguno (ver
+// docs/METODOLOGIA.md seccion 10.4) y la leyenda esconde su chip; queda
+// para que uno nuevo se pueda apagar como cualquier otro, en vez de
+// seguir siempre visible y arrastrar a los radicales que toca.
 export const OTHER_CATEGORY_KEY = 'Other'
 
 export const CATEGORY_INFO = {
@@ -25,7 +22,7 @@ export const CATEGORY_INFO = {
   Abstract: { label: 'Abstracto', hint: 'cualidades, gramática, números', varName: '--cat-structural' },
   [OTHER_CATEGORY_KEY]: {
     label: 'Sin categoría',
-    hint: 'caracteres sin radical indexador resoluble y componentes fonéticos fuera del catálogo de radicales',
+    hint: 'componentes a los que falta asignar dominio',
     varName: '--cat-other',
   },
 }

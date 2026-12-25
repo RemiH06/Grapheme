@@ -104,7 +104,7 @@ export default function App() {
   if (!graph) {
     return (
       <div className="app" style={{ alignItems: 'center', justifyContent: 'center', display: 'flex' }}>
-        <p style={{ color: 'var(--ink)' }}>Cargando el atlas...</p>
+        <p style={{ color: 'var(--ink)' }}>Cargando el grafo...</p>
       </div>
     )
   }

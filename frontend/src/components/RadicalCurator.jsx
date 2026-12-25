@@ -241,7 +241,7 @@ export default function RadicalCurator() {
         {!radicals && <p>Cargando...</p>}
         {radicals && (
           <p>
-            {kind === 'radical' ? '242 radicales.' : `${radicals.length} auxiliares.`} {counts['needs-review']} sin
+            {radicals.length} {kind === 'radical' ? 'radicales' : 'auxiliares'}. {counts['needs-review']} sin
             componentes y sin revisar{kind === 'radical' ? ' (esperado: solo 2-3, los de un trazo)' : ''}.{' '}
             {counts['auto-ok']} con componentes automáticos. {counts.manual} curados a mano.{' '}
             {counts['confirmed-atomic']} confirmados como atómicos.

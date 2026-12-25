@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Descarga (una sola vez) los cuatro datasets abiertos que alimentan el
+Descarga (una sola vez) los datasets abiertos que alimentan el
 catalogo completo de kanji/hanzi. Si el archivo ya existe en
 data/sources/ no se vuelve a descargar -- borralo a mano si quieres
 refrescarlo.
