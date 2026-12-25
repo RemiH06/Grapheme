@@ -154,10 +154,8 @@ El backend se configura con variables de entorno:
 
 ## Future Features
 
-- Recuperar los niveles y mnemónicos del Excel original, una progresión de
-  aprendizaje hecha a mano que todavía no llega a la app.
-- Asignar dominio a los 25 componentes auxiliares que siguen en "Sin
-  categoría".
+- Mostrar los niveles del Excel original, un orden de aprendizaje hecho a
+  mano que cubre 105 de los 240 radicales y todavía no llega a la app.
 
 ## Autoría
 

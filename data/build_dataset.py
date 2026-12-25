@@ -699,6 +699,30 @@ CHARACTER_DOMAIN = {
 }
 
 
+# Componentes extra sin ancla. La regla: una variante o una parte de un
+# caracter con significado lleva el dominio de ese caracter; una forma sin
+# significado propio es Abstract, como マ, ノ y ハ en DOMAIN_MAP (ver
+# docs/METODOLOGIA.md seccion 10.4).
+EXTRA_DOMAIN = {
+    '⺈': 'Objects',  # variante de 刀
+    '匸': 'Objects',  # gemelo de 匚
+    '⺺': 'Objects',  # variante de 聿
+    '㐮': 'Objects',  # forma simplificada de 襄
+    '𧘇': 'Objects', '𱍸': 'Objects',  # partes de 衣
+    '㑒': 'People',  # forma de 僉, radical 人
+    '忩': 'Body',  # radical 心
+    '⻭': 'Body',  # variante de 歯
+    '龍': 'Animals', '黾': 'Animals', '⺕': 'Animals',  # 竜, 黽, ヨ
+    '⺁': 'Places',  # variante de 厂
+    '𠂇': 'Actions',  # mano izquierda, pareja de 又
+    '㠯': 'Abstract',  # aqui hace de 𠂤, la forma de 阜
+    '㐅': 'Abstract',  # forma antigua de 五
+    '⺀': 'Abstract', '龶': 'Abstract', '𠂊': 'Abstract', '龴': 'Abstract',
+    'コ': 'Abstract', '𰀁': 'Abstract', 'ヰ': 'Abstract', '𠀎': 'Abstract',
+    '𠀔': 'Abstract', '𠂈': 'Abstract',
+}
+
+
 MAX_ANCHOR_DEPTH = 4
 
 
@@ -1057,7 +1081,10 @@ def build():
 
     for x in extra_nodes.values():
         anchor = resolve_anchor_radical(x['glyph'], mmh_by_glyph, mega_by_glyph, kanjivg_by_glyph, canonical_glyphs)
-        x['category'] = DOMAIN_MAP.get(anchor) if anchor else None
+        x['category'] = DOMAIN_MAP.get(anchor) if anchor else EXTRA_DOMAIN.get(x['glyph'])
+    missing = [n['glyph'] for n in [*radicals_final, *characters_final, *extra_nodes.values()] if not n['category']]
+    if missing:
+        print('sin dominio, agregar a EXTRA_DOMAIN o CHARACTER_DOMAIN:', ' '.join(missing))
 
     return {
         'radicals': radicals_final,

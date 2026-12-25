@@ -124,7 +124,7 @@ export default function App() {
         onOpenCredits={() => setCreditsOpen(true)}
         dueCount={dueCount}
       />
-      <Legend filters={filters} setFilters={setFilters} />
+      <Legend filters={filters} setFilters={setFilters} hasOther={[...graph.nodesById.values()].some((n) => !n.category)} />
       <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
         <RadicalGraph
           ref={graphRef}

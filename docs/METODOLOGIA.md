@@ -19,15 +19,17 @@ pipeline paralelo de trazos: `data/build_strokes.py` →
 | Lecturas on'yomi/kun'yomi/pinyin/JLPT/HSK/frecuencia de TODOS los caracteres | **100% fuentes externas** (sección 3) | `load_jouyou()`, `load_mega_hanzi()` |
 | Descomposición en componentes | **100% fuentes externas** | `components_of()` |
 
-**Importante**: la columna "Mnemonic" del Excel y el índice de nivel
+**Importante**: el índice de nivel
 (0-9) de la matriz semántica (tus nombres "Position/Base", "Unity",
 "Mnemonic duality"...) NO llegan a la app hoy. El índice numérico de
 nivel se parsea (`tier` en `radicals_raw`) pero no se conecta a ningún
 nodo final ni se muestra en la UI; los nombres de nivel ni siquiera se
 parsean ya (se cayeron en la reescritura que agregó el catálogo
 externo). Si se quieren recuperar, es cuestión de volver a leerlos en
-`parse_excel()` y agregar la UI que los muestre. No es que falten
-datos, es que dejamos de usar los que ya teníamos.
+`parse_excel()` y agregar la UI que los muestre. Cubren 105 de los 240
+radicales, y en el Excel los niveles 3 a 6 comparten un solo nombre
+("Modifiers"). La columna "Mnemonic", en cambio, está vacía salvo en 一
+("one"): no hay mnemónicos que recuperar.
 
 ## 2. Radicales: la fusión de variantes Unicode
 
@@ -187,8 +189,8 @@ corpus: no un número inventado, y japonés/chino no son comparables
     un compuesto real fuera de catálogo.
   - 齊 dejó de estar aislado: se fusionó con su forma simplificada 齐
     (sección 2), que sí es HSK 3 y aparece en 济/剂/挤.
-- **25 componentes "extra" sin dominio semántico resoluble**: ver secciones 9 y 10 para el porqué y el mecanismo
-  completo de clasificación.
+- **Nodos sin dominio semántico: 0.** Los últimos 26 componentes "extra"
+  se asignaron a mano (sección 10.4).
 - **Tier / nombres de nivel del Excel**: parseados parcialmente,
   no conectados a la UI (ver sección 1).
 - **La marca "remove" (鬥)** del Excel original nunca se resolvió:
@@ -408,7 +410,8 @@ usa el dominio del radical equivalente que sí está clasificado: 刁
 (radical Kangxi 18, 刀), 匹 y 匿 (匸, gemelo de 匚) y 网 (la forma
 completa de ⺲) son Objetos; 己 ("uno mismo", como 自) y 巻 (radical 己,
 igual que su forma china 卷) son Personas. Los caracteres sin dominio
-quedan en 0; el residuo restante son solo componentes extra.
+quedan en 0; los componentes extra que faltaban se cerraron después
+(sección 10.4).
 
 Este residuo bajó de ~70 (1.9%) a 20 en una segunda pasada: revisando
 uno por uno por qué fallaban, la mayoría (50 de 70) resultó ser el
@@ -470,8 +473,9 @@ que cualquier otro dominio (salvo que sean puente real), y apagar los
 
 (La sección 10 le dio dominio real a la mayoría de los extras después
 de esto, así que el bucket "Sin categoría" hoy es mucho más chico que
-los ~389 originales: 25 extras + 6 caracteres = 31 nodos. El mecanismo
-del toggle no cambió, solo cuántos nodos caen en él por default.)
+los ~389 originales: 26 extras + 6 caracteres = 32 nodos. El mecanismo
+del toggle no cambió, solo cuántos nodos caen en él por default. Desde
+la sección 10.4 no cae ninguno, y el chip se esconde mientras siga así.)
 
 ## 10. Los nodos "extra" tampoco son átomos: descomposición recursiva
 
@@ -598,6 +602,25 @@ bajó de 12 a **6**.
 Conteo final del catálogo después de las tres secciones (9, 10.1,
 10.2, 10.3): 242 radicales, 3668 caracteres, 326 extras, ~8444
 aristas.
+
+### 10.4 Los últimos 26 extras, asignados a mano
+
+La curación manual dejó 26 extras sin ancla. Se asignaron uno por uno en
+`EXTRA_DOMAIN` (`build_dataset.py`), que solo se consulta cuando no hay
+ancla, con esta regla:
+
+- **Variante o parte de un carácter con significado**: el dominio de ese
+  carácter. ⺈ (刀), 匸 (匚), ⺺ (聿), 㐮 (襄), 𧘇 y 𱍸 (衣) son Objetos; 㑒
+  (radical 人), Personas; 忩 (radical 心) y ⻭ (歯), Cuerpo; 龍 (竜), 黾 (黽)
+  y ⺕ (ヨ), Animales; ⺁ (厂), Lugares; 𠂇, la mano izquierda, va con 又 en
+  Acciones; 㠯 hace aquí de 𠂤, la forma de 阜, y 㐅 es la forma antigua de
+  五: los dos en Abstracto.
+- **Forma sin significado propio**: Abstracto, igual que マ, ノ y ハ. Son ⺀,
+  龶, 𠂊, 龴, コ, 𰀁, ヰ, 𠀎, 𠀔 y 𠂈. コ, ヰ y 𠀎 se parecen a 己 y 井, pero
+  solo prestan la forma, así que no heredan su dominio.
+
+Si una curación nueva agrega otro extra sin ancla, `build_dataset.py` lo
+avisa al terminar.
 
 ## 11. Curación manual de componentes de radicales
 

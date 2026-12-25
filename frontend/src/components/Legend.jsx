@@ -1,6 +1,6 @@
-import { CATEGORY_INFO, CATEGORY_ORDER } from '../graph/constants'
+import { CATEGORY_INFO, CATEGORY_ORDER, OTHER_CATEGORY_KEY } from '../graph/constants'
 
-export default function Legend({ filters, setFilters }) {
+export default function Legend({ filters, setFilters, hasOther }) {
   function toggle(key) {
     setFilters((f) => {
       const next = new Set(f.activeCategories)
@@ -12,7 +12,7 @@ export default function Legend({ filters, setFilters }) {
 
   return (
     <div className="legend">
-      {CATEGORY_ORDER.map((key) => {
+      {CATEGORY_ORDER.filter((key) => hasOther || key !== OTHER_CATEGORY_KEY).map((key) => {
         const info = CATEGORY_INFO[key]
         const off = !filters.activeCategories.has(key)
         return (
