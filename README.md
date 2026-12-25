@@ -152,11 +152,6 @@ El backend se configura con variables de entorno:
 - [chinese-hsk-and-frequency-lists](https://github.com/alyssabedard/chinese-hsk-and-frequency-lists):
   MIT y CC BY-SA 4.0.
 
-## Future Features
-
-- Mostrar los niveles del Excel original, un orden de aprendizaje hecho a
-  mano que cubre 105 de los 240 radicales y todavía no llega a la app.
-
 ## Autoría
 
 por RemLam ([@RemiH06](https://github.com/RemiH06))

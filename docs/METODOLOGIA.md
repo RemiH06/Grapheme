@@ -29,7 +29,8 @@ externo). Si se quieren recuperar, es cuestión de volver a leerlos en
 `parse_excel()` y agregar la UI que los muestre. Cubren 105 de los 240
 radicales, y en el Excel los niveles 3 a 6 comparten un solo nombre
 ("Modifiers"). La columna "Mnemonic", en cambio, está vacía salvo en 一
-("one"): no hay mnemónicos que recuperar.
+("one"): no hay mnemónicos que recuperar. Los niveles se dejaron fuera a
+propósito (2026-12-24), por cubrir menos de la mitad de los radicales.
 
 ## 2. Radicales: la fusión de variantes Unicode
 
