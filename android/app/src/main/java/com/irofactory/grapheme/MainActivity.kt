@@ -32,12 +32,20 @@ class Library(val graph: Graph) {
     companion object {
         @Volatile private var cached: Library? = null
         @Volatile private var cachedRecognizer: Recognizer? = null
+        @Volatile private var cachedStrokes: StrokeLibrary? = null
 
         /** Aparte del grafo: tarda más y solo hace falta para dibujar. */
         fun recognizer(context: Context): Recognizer = cachedRecognizer ?: synchronized(Recognizer) {
             cachedRecognizer ?: Recognizer.parse(
                 context.assets.open("recognizer.json").bufferedReader().use { it.readText() },
             ).also { cachedRecognizer = it }
+        }
+
+        /** Solo hace falta para repasar trazando. */
+        fun strokes(context: Context): StrokeLibrary = cachedStrokes ?: synchronized(StrokeLibrary::class) {
+            cachedStrokes ?: StrokeLibrary(
+                context.assets.open("strokes.json").bufferedReader().use { it.readText() },
+            ).also { cachedStrokes = it }
         }
 
         /** El grafo vive en memoria mientras viva el proceso: girar la pantalla no lo vuelve a leer. */
@@ -93,7 +101,9 @@ private fun App() {
         mutableStateOf(Lang.entries.firstOrNull { it.name == prefs.getString("lang", null) } ?: Lang.ALL)
     }
 
-    var typing by remember { mutableStateOf(prefs.getBoolean("typing", false)) }
+    var mode by remember {
+        mutableStateOf(StudyMode.entries.firstOrNull { it.name == prefs.getString("mode", null) } ?: StudyMode.REVEAL)
+    }
     val store = remember { Store.get(context) }
     val syncer = remember { Syncer.get(context) }
 
@@ -117,10 +127,10 @@ private fun App() {
                 graph = lib.graph,
                 store = store,
                 lang = lang,
-                typing = typing,
-                onTyping = {
-                    typing = it
-                    prefs.edit().putBoolean("typing", it).apply()
+                mode = mode,
+                onMode = {
+                    mode = it
+                    prefs.edit().putString("mode", it.name).apply()
                 },
                 onBack = ::back,
                 onSpeak = { speaker.speak(it.glyph, it.localeTag(lang)) },

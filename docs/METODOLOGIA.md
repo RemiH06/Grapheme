@@ -249,9 +249,14 @@ Dos fuentes en cascada:
   llegaba a compararse: el bucle antiguo se detenía en
   `min(dibujados, reales)`). Con la alineación, el trazo de sobra se
   detecta como tal (se pinta en rojo, cuenta como trazo extra) y el
-  resto de la secuencia se re-sincroniza sola. Sigue penalizando tener
-  más o menos trazos que los reales (`countPenalty`), pero ya no deja
-  que ese desfase arruine la comparación de todo lo que sigue.
+  resto de la secuencia se re-sincroniza sola. Cada trazo sin pareja
+  resta 15 puntos, hasta 40, sin arruinar la comparación de lo que
+  sigue. Un trazo en mal orden cuenta doble: sobra donde se dibujó y
+  falta donde iba. Antes solo se restaba la diferencia en cantidad, y
+  dibujar 口 con dos trazos invertidos daba 99 %. En Android la misma
+  calificación está en `Tracing.kt` y se prueba con los casos de
+  `frontend/scripts/tracing-cases.mjs`; ahí el resultado se muestra
+  junto a los trazos reales numerados.
 - **Identificador de símbolos escritos a mano**: ver la sección 8.1.
 
 ### 8.1 Identificador de símbolos escritos a mano

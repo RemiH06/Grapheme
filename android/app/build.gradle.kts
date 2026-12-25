@@ -23,8 +23,8 @@ android {
         applicationId = "com.irofactory.grapheme"
         minSdk = 33
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 3
+        versionName = "0.3"
     }
 
     signingConfigs {
@@ -74,6 +74,7 @@ val copyGraphData = tasks.register<CopyGraphData>("copyGraphData") {
     sources.from(
         rootProject.file("../backend/app/data/graph_data.json"),
         rootProject.file("../backend/app/data/recognizer.json"),
+        rootProject.file("../backend/app/data/strokes.json"),
     )
 }
 

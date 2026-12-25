@@ -143,10 +143,10 @@ function alignStrokes(drawn, reference) {
 }
 
 /** Califica un trazado contra los trazos reales de un glifo. Alinea con
- * alignStrokes() en vez de emparejar por indice fijo, y sigue penalizando
- * tener mas o menos trazos que los reales (un trazo saltado o de sobra
- * SI importa para aprender a escribir bien), pero ya no deja que un
- * salto de conteo tumbe la comparacion de todo lo que sigue. */
+ * alignStrokes() en vez de emparejar por indice fijo, y penaliza cada
+ * trazo que quedo sin pareja (saltado, de sobra o en mal orden, que SI
+ * importa para aprender a escribir bien), pero no deja que un salto
+ * tumbe la comparacion de todo lo que sigue. */
 export function scoreTracing(drawnRawStrokes, referenceStrokes) {
   const drawn = normalizeDrawnStrokes(drawnRawStrokes)
   const pairs = alignStrokes(drawn, referenceStrokes)
@@ -160,9 +160,11 @@ export function scoreTracing(drawnRawStrokes, referenceStrokes) {
     perStroke[p.drawnIdx] = score
     matchedScores.push(score)
   }
-  const countDiff = Math.abs(drawn.length - referenceStrokes.length)
-  const countPenalty = Math.min(40, countDiff * 15)
+  // Cuentan los de sobra y los faltantes por separado: un trazo en mal orden
+  // es uno de cada uno, y con solo la diferencia de cantidad salía gratis.
+  const unmatched = drawn.length + referenceStrokes.length - 2 * matchedScores.length
+  const penalty = Math.min(40, unmatched * 15)
   const base = matchedScores.length ? matchedScores.reduce((a, b) => a + b, 0) / matchedScores.length : 0
-  const overall = Math.max(0, Math.round(base - countPenalty))
+  const overall = Math.max(0, Math.round(base - penalty))
   return { overall, perStroke, drawnCount: drawn.length, referenceCount: referenceStrokes.length }
 }

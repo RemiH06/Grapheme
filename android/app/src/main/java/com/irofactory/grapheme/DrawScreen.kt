@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -45,9 +46,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -94,7 +99,7 @@ fun DrawScreen(graph: Graph, lang: Lang, onBack: () -> Unit, onOpen: (Node) -> U
 
     val board = @Composable { side: Dp ->
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Board(strokes, side) { change(strokes + listOf(it)) }
+            Board(strokes, side, "Lienzo para dibujar el carácter") { change(strokes + listOf(it)) }
             Row {
                 TextButton({ change(strokes.dropLast(1)) }, enabled = strokes.isNotEmpty()) { Text("Deshacer") }
                 TextButton({ change(emptyList()) }, enabled = strokes.isNotEmpty()) { Text("Borrar") }
@@ -186,16 +191,30 @@ private fun piecesFrom(graph: Graph, matches: List<Match>): List<Node> {
     return pieces.distinct().filter { it.strokeCount != 1 && graph.usedIn(it, Lang.ALL).isNotEmpty() }.take(6)
 }
 
+/**
+ * Hoja con guías. Sin [onStroke] solo muestra: [colors] pinta cada trazo y [numbered] marca en
+ * qué orden van (y deja margen, porque los trazos de referencia llegan al borde).
+ */
 @Composable
-private fun Board(strokes: List<DoubleArray>, side: Dp, onStroke: (DoubleArray) -> Unit) {
+internal fun Board(
+    strokes: List<DoubleArray>,
+    side: Dp,
+    description: String,
+    colors: List<Color>? = null,
+    numbered: Boolean = false,
+    onStroke: ((DoubleArray) -> Unit)? = null,
+) {
     val current = remember { mutableStateListOf<Offset>() }
     val ink = MaterialTheme.colorScheme.onSurface
     val guide = MaterialTheme.colorScheme.outlineVariant
     val add by rememberUpdatedState(onStroke)
+    val text = rememberTextMeasurer()
+    val numberStyle = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.primary)
     Canvas(
         Modifier.size(side).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surface)
-            .semantics { contentDescription = "Lienzo para dibujar el carácter" }
-            .pointerInput(Unit) {
+            .semantics { contentDescription = description }
+            .pointerInput(onStroke != null) {
+                if (onStroke == null) return@pointerInput
                 awaitEachGesture {
                     val finger = awaitFirstDown()
                     finger.consume()
@@ -213,7 +232,7 @@ private fun Board(strokes: List<DoubleArray>, side: Dp, onStroke: (DoubleArray) 
                     val points = current.toList()
                     current.clear()
                     if (lifted && points.distinct().size > 1) {
-                        add(DoubleArray(points.size * 2) { i -> (if (i % 2 == 0) points[i / 2].x else points[i / 2].y).toDouble() })
+                        add?.invoke(DoubleArray(points.size * 2) { i -> (if (i % 2 == 0) points[i / 2].x else points[i / 2].y).toDouble() })
                     }
                 }
             },
@@ -221,14 +240,32 @@ private fun Board(strokes: List<DoubleArray>, side: Dp, onStroke: (DoubleArray) 
         val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
         drawLine(guide, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), 1.dp.toPx(), pathEffect = dash)
         drawLine(guide, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 1.dp.toPx(), pathEffect = dash)
-        fun line(points: List<Offset>) {
+        val margin = if (numbered) 0.12f else 0f
+        fun at(p: Offset) = Offset((margin + p.x * (1 - 2 * margin)) * size.width, (margin + p.y * (1 - 2 * margin)) * size.height)
+        val width = (side / 50).toPx()
+        fun line(points: List<Offset>, color: Color) {
             if (points.isEmpty()) return
             val path = Path()
-            path.moveTo(points[0].x * size.width, points[0].y * size.height)
-            points.forEach { path.lineTo(it.x * size.width, it.y * size.height) }
-            drawPath(path, ink, style = Ink(6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            at(points[0]).let { path.moveTo(it.x, it.y) }
+            points.forEach { p -> at(p).let { path.lineTo(it.x, it.y) } }
+            drawPath(path, color, style = Ink(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
-        strokes.forEach { s -> line(List(s.size / 2) { Offset(s[2 * it].toFloat(), s[2 * it + 1].toFloat()) }) }
-        line(current)
+        strokes.forEachIndexed { i, s ->
+            line(List(s.size / 2) { Offset(s[2 * it].toFloat(), s[2 * it + 1].toFloat()) }, colors?.getOrNull(i) ?: ink)
+        }
+        line(current, ink)
+        if (numbered) {
+            strokes.forEachIndexed { i, s ->
+                val number = text.measure("${i + 1}", numberStyle)
+                val start = at(Offset(s[0].toFloat(), s[1].toFloat()))
+                // Detrás del inicio, según hacia dónde avanza: dos trazos que nacen juntos no enciman su número
+                val k = 2 * min(3, s.size / 2 - 1)
+                val ahead = at(Offset(s[k].toFloat(), s[k + 1].toFloat())) - start
+                val center = start - ahead * (number.size.height * 0.6f / max(ahead.getDistance(), 1f))
+                val x = (center.x - number.size.width / 2).coerceIn(0f, size.width - number.size.width)
+                val y = (center.y - number.size.height / 2).coerceIn(0f, size.height - number.size.height)
+                drawText(number, topLeft = Offset(x, y))
+            }
+        }
     }
 }
